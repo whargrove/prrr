@@ -136,6 +136,7 @@
 (defun prrr-diff-test--pullreq ()
   "The fixture repository's pull request, as forge would hold it."
   (forge-pullreq :id "forge-1" :number 1 :title "Example change" :their-id prrr-diff-test--pr
+                 :state 'open :draft-p nil
                  :base-rev prrr-test-repo-base :author "example-alice"
                  :created "2026-09-01T00:00:00Z" :body "Why this change."))
 
@@ -297,7 +298,7 @@ Off by default; `prrr-hide-viewed' starts a buffer with it on."
       (cl-letf (((symbol-function 'prrr-diff-posts) #'ignore))
         (let ((buffer (prrr-diff-setup-buffer
                        (forge-pullreq :id "forge-1" :number 1 :title "T" :their-id "PR_1"
-                                      :base-rev nil :body nil))))
+                                      :state 'open :draft-p nil :base-rev nil :body nil))))
           (unwind-protect
               (with-current-buffer buffer
                 (should-not (prrr-diff-test--files))
@@ -509,12 +510,45 @@ Off by default; `prrr-hide-viewed' starts a buffer with it on."
 (ert-deftest prrr-diff-test-header-title-and-range ()
   (prrr-diff-test--with-buffer nil
     (goto-char (point-min))
-    (should (looking-at "#1 Example change$"))
+    (should (looking-at "Open #1 Example change$"))
     (should (string-match-p
              (format "\\`Range: default, %s\\.\\.%s"
                      (substring (prrr-diff-test--rev "main~1") 0 7)
                      (substring (prrr-diff-test--rev "refs/pullreqs/1") 0 7))
              (prrr-diff-test--status-line)))))
+
+(defun prrr-diff-test--pr-badge ()
+  "Return the header's PR state badge and its face."
+  (save-excursion
+    (goto-char (point-min))
+    (list (buffer-substring-no-properties (point) (next-single-property-change
+                                                    (point) 'font-lock-face))
+          (get-text-property (point) 'font-lock-face))))
+
+(ert-deftest prrr-diff-test-header-pr-state-from-forge ()
+  "The header leads with the PR's state as forge holds it."
+  (prrr-diff-test--with-buffer nil
+    (should (equal '("Open" prrr-diff-pr-open) (prrr-diff-test--pr-badge)))
+    (pcase-dolist (`(,state ,draft ,badge)
+                   '((open t ("Draft" prrr-diff-pr-draft))
+                     (merged nil ("Merged" prrr-diff-pr-merged))
+                     (rejected nil ("Closed" prrr-diff-pr-closed))))
+      (oset prrr-diff--pullreq state state)
+      (oset prrr-diff--pullreq draft-p draft)
+      (magit-refresh-buffer)
+      (should (equal badge (prrr-diff-test--pr-badge))))))
+
+(ert-deftest prrr-diff-test-header-pr-state-from-refetch ()
+  "GitHub's answer to the last refetch wins over forge's older state."
+  (let ((prrr-sync--status (make-hash-table :test #'equal)))
+    (puthash (cons 'review prrr-diff-test--pr) '(:state ok :pr-state merged :draft-p nil)
+             prrr-sync--status)
+    (prrr-diff-test--with-buffer nil
+      (should (equal '("Merged" prrr-diff-pr-merged) (prrr-diff-test--pr-badge)))
+      ;; A failed refetch knows no state: forge's shows again.
+      (puthash (cons 'review prrr-diff-test--pr) '(:state offline) prrr-sync--status)
+      (magit-refresh-buffer)
+      (should (equal '("Open" prrr-diff-pr-open) (prrr-diff-test--pr-badge))))))
 
 (ert-deftest prrr-diff-test-header-pending-review ()
   (prrr-diff-test--with-buffer (prrr-diff-test--store-fixture)
@@ -613,6 +647,7 @@ Off by default; `prrr-hide-viewed' starts a buffer with it on."
       (cl-letf (((symbol-function 'prrr-diff-posts) #'ignore))
         (let ((buffer (prrr-diff-setup-buffer
                        (forge-pullreq :id "forge-1" :number 1 :title "T" :their-id "PR_1"
+                                      :state 'open :draft-p nil
                                       :base-rev prrr-test-repo-base :author "example-alice"
                                       :created "2026-09-01T00:00:00Z" :body ""))))
           (unwind-protect

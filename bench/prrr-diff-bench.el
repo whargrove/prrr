@@ -55,6 +55,7 @@
 (defun prrr-diff-bench--pullreq ()
   "The generated repository's pull request."
   (forge-pullreq :id "bench-1" :number 1 :title "Bench" :their-id "PR_bench"
+                 :state 'open :draft-p nil
                  :base-rev (car (process-lines "git" "rev-parse" "main"))
                  :author "example-alice" :created "2026-09-01T00:00:00Z" :body ""))
 

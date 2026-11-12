@@ -168,6 +168,22 @@ nil when forge recorded no base commit or it is not in the repository."
   "The Viewed mark on a file heading."
   :group 'prrr)
 
+(defface prrr-diff-pr-open '((t :inherit forge-pullreq-open :weight bold))
+  "The header's PR state badge: open."
+  :group 'prrr)
+
+(defface prrr-diff-pr-draft '((t :inherit shadow :weight bold))
+  "The header's PR state badge: draft."
+  :group 'prrr)
+
+(defface prrr-diff-pr-merged '((t :inherit forge-pullreq-merged :weight bold))
+  "The header's PR state badge: merged."
+  :group 'prrr)
+
+(defface prrr-diff-pr-closed '((t :inherit error :weight bold))
+  "The header's PR state badge: closed without merging."
+  :group 'prrr)
+
 ;;;; Buffer state
 
 (defvar-local prrr-diff--pullreq nil
@@ -742,17 +758,33 @@ away from the one shown (`prrr-state-head-notice')."
                                          (plist-get status :head-oid))))
      "  ·  ")))
 
+(defun prrr-diff--pr-badge (pullreq)
+  "Return the header's badge for PULLREQ's state, or nil.
+The state the last refetch saw on GitHub, else forge's, which is only
+as new as the last `forge-pull' (`prrr-state-pr-status')."
+  (let* ((status (prrr-sync-review-status (oref pullreq their-id)))
+         (state (if (plist-get status :pr-state)
+                    (prrr-state-pr-status (plist-get status :pr-state)
+                                          (plist-get status :draft-p))
+                  (prrr-state-pr-status (oref pullreq state) (oref pullreq draft-p)))))
+    (and state
+         (propertize (capitalize (symbol-name state))
+                     'font-lock-face (intern (format "prrr-diff-pr-%s" state))))))
+
 (defun prrr-diff--insert-header (pullreq view data)
   "Insert the header of PULLREQ's Review Buffer.
-The title, a status line (`prrr-diff--status-line' of VIEW and DATA),
-and hidden `description' and `discussion' sections.  The discussion
-lists forge's posts, then the Discussion Comments GitHub accepted that
-forge has not pulled yet (`prrr-sync-posted-discussion'), then DATA's
-unsent ones."
+The PR's state badge (`prrr-diff--pr-badge') and title, a status line
+\(`prrr-diff--status-line' of VIEW and DATA), and hidden `description'
+and `discussion' sections.  The discussion lists forge's posts, then
+the Discussion Comments GitHub accepted that forge has not pulled yet
+\(`prrr-sync-posted-discussion'), then DATA's unsent ones."
   (magit-insert-section (prrr-header)
     (magit-insert-heading
-      (propertize (format "#%d %s" (oref pullreq number) (oref pullreq title))
-                  'font-lock-face 'magit-section-heading))
+      (string-join
+       (delq nil (list (prrr-diff--pr-badge pullreq)
+                       (propertize (format "#%d %s" (oref pullreq number) (oref pullreq title))
+                                   'font-lock-face 'magit-section-heading)))
+       " "))
     (insert (propertize (prrr-diff--status-line pullreq view data)
                         'font-lock-face 'magit-dimmed)
             "\n")

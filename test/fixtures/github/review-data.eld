@@ -1,11 +1,13 @@
 ;; Review data of example-org/example-repo#1 as the forge-query callback
 ;; receives it: reviewThreads, the viewer's PENDING review, files with
-;; viewerViewedState, and the head oid.
+;; viewerViewedState, the head oid, and the PR's state and draft flag.
 (data
  (repository
   (pullRequest
    (id . "PR_kwDOexample0000001")
    (headRefOid . "1111111111111111111111111111111111111111")
+   (state . "OPEN")
+   (isDraft)
    (reviewThreads
     ((id . "PRRT_kwDOexample0000001")
      (path . "src/example.el")

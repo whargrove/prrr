@@ -540,7 +540,9 @@ of `forge-pull' and `prrr-sync-pull'; MESSAGES the formatted messages."
         (let ((status (prrr-sync-review-status prrr-sync-test--pr)))
           (should (eq 'ok (plist-get status :state)))
           (should (equal "1111111111111111111111111111111111111111"
-                         (plist-get status :head-oid))))))))
+                         (plist-get status :head-oid)))
+          (should (eq 'open (plist-get status :pr-state)))
+          (should-not (plist-get status :draft-p)))))))
 
 (ert-deftest prrr-sync-test-refetch-not-while-running ()
   (prrr-db-with-test-db

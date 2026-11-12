@@ -1302,6 +1302,19 @@ BODY, REPLY-TO and CREATED-AT are its fields."
     (should (equal "head moved to bbbbbbb on GitHub: run forge-pull, then g"
                    (prrr-state-head-notice a a b)))))
 
+(ert-deftest prrr-state-test-pr-status ()
+  "The Review Buffer header's PR state, from forge's or GitHub's state."
+  (should (eq 'open (prrr-state-pr-status 'open nil)))
+  (should (eq 'draft (prrr-state-pr-status 'open t)))
+  (should (eq 'merged (prrr-state-pr-status 'merged nil)))
+  ;; forge calls a PR closed without merging `rejected'; older forge `closed'.
+  (should (eq 'closed (prrr-state-pr-status 'rejected nil)))
+  (should (eq 'closed (prrr-state-pr-status 'closed nil)))
+  ;; A closed draft is closed: draft only qualifies an open PR.
+  (should (eq 'closed (prrr-state-pr-status 'closed t)))
+  (should-not (prrr-state-pr-status nil nil))
+  (should-not (prrr-state-pr-status 'unknown nil)))
+
 (ert-deftest prrr-state-test-since-review-start ()
   (should (equal "abc" (prrr-state-since-review-start
                         (prrr-test-meta :viewer-latest-review

@@ -112,7 +112,7 @@ type is the symbol `[String!]' because ghub prints a vector type as
   (defconst prrr-github-review-data-query
     '(repository [(owner $owner String!) (name $name String!)]
        (pullRequest [(number $number Int!)]
-         id headRefOid
+         id headRefOid state isDraft
          (reviewThreads [(:edges t)]
            id path line startLine diffSide startDiffSide originalLine
            isOutdated isResolved subjectType viewerCanResolve viewerCanUnresolve
@@ -122,7 +122,7 @@ type is the symbol `[String!]' because ghub prints a vector type as
          (reviews [(:edges t) (states . (PENDING)) (author $me String!)]
            id (commit oid) body createdAt)
          (files [(:edges t)] path viewerViewedState)))
-    "Threads, the viewer's Pending Review, Viewed flags and head of one PR.
+    "Threads, the viewer's Pending Review, Viewed flags, head and state of one PR.
 Variables: $owner, $name, $number and $me (the viewer's login).
 The pending review's own comments are not selected: pending comments
 appear in reviewThreads with state PENDING, which is where their side
@@ -291,8 +291,9 @@ FETCHED-AT is stamped on the Thread."
   "Decode per-PR review DATA of PR-ID into a plist.
 Keys: :threads (list of `prrr-thread'), :comments (list of
 `prrr-comment' in Thread order), :pending-review (`prrr-pending-review'
-or nil), :viewed (list of `prrr-viewed'), :head-oid.  FETCHED-AT is
-stamped on Threads and Viewed rows.
+or nil), :viewed (list of `prrr-viewed'), :head-oid, :pr-state
+\(`open', `merged', `closed', or nil for a state GitHub added later)
+and :draft-p.  FETCHED-AT is stamped on Threads and Viewed rows.
 Return nil when DATA has no pull request (deleted, or a wrong number)."
   (let-alist (cdr (assq 'repository data))
     (when .pullRequest
@@ -317,7 +318,12 @@ Return nil when DATA has no pull request (deleted, or a wrong number)."
                                               :state (prrr-github--viewed-state .viewerViewedState)
                                               :fetched-at fetched-at)))
                       (alist-get 'files .pullRequest))
-              :head-oid (alist-get 'headRefOid .pullRequest))))))
+              :head-oid (alist-get 'headRefOid .pullRequest)
+              :pr-state (pcase (alist-get 'state .pullRequest)
+                          ("OPEN" 'open)
+                          ("MERGED" 'merged)
+                          ("CLOSED" 'closed))
+              :draft-p (and (alist-get 'isDraft .pullRequest) t))))))
 
 ;;;; Errors
 

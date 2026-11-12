@@ -201,14 +201,17 @@ buffer that is still being drawn."
 (defun prrr-sync--finish (key token outcome buffer)
   "End the job KEY identified by TOKEN and refresh BUFFER.
 OUTCOME is a `prrr-github-error' plist, or (:kind ok) on success,
-optionally with :head-oid.  An answer for a job that already ended, by
-its watchdog or because a newer job replaced it, changes nothing."
+optionally with :head-oid, :pr-state and :draft-p.  An answer for a
+job that already ended, by its watchdog or because a newer job
+replaced it, changes nothing."
   (when (prrr-sync--current-p key token)
     (puthash key
              (list :state (plist-get outcome :kind)
                    :message (plist-get outcome :message)
                    :reset-at (plist-get outcome :reset-at)
                    :head-oid (plist-get outcome :head-oid)
+                   :pr-state (plist-get outcome :pr-state)
+                   :draft-p (plist-get outcome :draft-p)
                    :attempted-at (plist-get (gethash key prrr-sync--status) :attempted-at)
                    :token token)
              prrr-sync--status)
@@ -357,7 +360,8 @@ Never signals: every failure becomes the status."
 (defun prrr-sync-review-status (pr-id)
   "Return the status of the last refetch of the PR with node id PR-ID, or nil.
 A plist like `prrr-sync-status'.  An `ok' status also has :head-oid,
-the PR's head on GitHub when the refetch answered."
+the PR's head on GitHub when the refetch answered, and :pr-state and
+:draft-p, its state then (see `prrr-github-decode-review-data')."
   (gethash (cons 'review pr-id) prrr-sync--status))
 
 (defun prrr-sync-refetch-due-p (pr-id &optional now)
@@ -1400,7 +1404,10 @@ refetch brings goes out without the user's refetch."
                            (puthash pr-id target prrr-sync--outbox-dirty)
                          (prrr-sync--store-review-data pr-id data))
                        (prrr-sync--finish key token
-                                          (list :kind 'ok :head-oid (plist-get data :head-oid))
+                                          (list :kind 'ok
+                                                :head-oid (plist-get data :head-oid)
+                                                :pr-state (plist-get data :pr-state)
+                                                :draft-p (plist-get data :draft-p))
                                           buffer)
                        (unless raced
                          (prrr-sync--remember-buffer pr-id buffer)

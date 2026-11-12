@@ -1309,6 +1309,17 @@ the new head (SPEC section 8)."
         ((and local shown (not (equal local shown)))
          "head moved, press g")))
 
+(defun prrr-state-pr-status (state draft-p)
+  "Return the PR's state for the Review Buffer header, or nil.
+One of `open', `draft', `merged' or `closed'.  STATE is `open',
+`merged', or `closed' (`rejected' in forge: closed without merging);
+DRAFT-P is non-nil for a draft, which only an open PR can be.  nil for
+a STATE this does not know."
+  (pcase state
+    ('open (if draft-p 'draft 'open))
+    ('merged 'merged)
+    ((or 'closed 'rejected) 'closed)))
+
 (defun prrr-state-since-review-start (meta)
   "Return the commit of the viewer's latest submitted review in META, or nil.
 META is a `prrr-pr-meta' or nil.  A Pending Review does not count."

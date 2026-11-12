@@ -148,16 +148,16 @@ teams(first: 100, userLogins: [$me]) { nodes { slug combinedSlug } } } } }`
 into `team`. Fetched on first use, by `prrr-refresh-teams`, and
 automatically when older than a day.
 
-**Per-PR review data** (Review Buffer open and the refetch chord), one query:
-`reviewThreads(first: 100)` with `id path line startLine diffSide
+**Per-PR review data** (Review Buffer open and the refetch chord), one
+query: `reviewThreads(first: 100)` with `id path line startLine diffSide
 startDiffSide originalLine isOutdated isResolved subjectType
-viewerCanResolve viewerCanUnresolve comments(first: 100) { id author { login }
-body createdAt lastEditedAt replyTo { id } state pullRequestReview { id }
-originalCommit { oid } }`, plus `reviews(first: 5, states: [PENDING],
-author: $me) { id commit { oid } body createdAt comments(first: 100) {...} }`,
-plus `files(first: 100) { path viewerViewedState }`, plus `headRefOid`.
-Costs 1 point per page (research 03, section 1). Threads with more than 100
-comments page through `node(id:)`.
+viewerCanResolve viewerCanUnresolve comments(first: 100) { id author {
+login } body createdAt lastEditedAt replyTo { id } state pullRequestReview
+{ id } originalCommit { oid } }`, plus `reviews(first: 5, states:
+[PENDING], author: $me) { id commit { oid } body createdAt comments(first:
+100) {...} }`, plus `files(first: 100) { path viewerViewedState }`, plus
+`headRefOid`, `state` and `isDraft`. Costs 1 point per page (research 03,
+section 1). Threads with more than 100 comments page through `node(id:)`.
 
 **GraphQL by default; REST only where GraphQL cannot do it.** Reads and
 writes both go through GraphQL. A write goes through REST only when
@@ -314,12 +314,15 @@ file list 65 ms at 417 files, 355 ms at 2,516; per-file wash 2 to 7 ms.
 Threads whose anchor is not in the current Range go into a folded
 `not-in-range` section at the end of the file; outdated Threads into a
 folded `outdated` section; Threads on files no longer in the diff into a
-buffer-level folded `outdated-files` section. The header holds folded
-`description` and `discussion` sections (forge's `body` and `posts`, then
-the Discussion Comments forge has not pulled yet, sent and unsent) and a
-one-line status: PR, Range, "history rewritten" when the Range's start
-is not an ancestor of its end, Pending Review count, Outbox count,
-refresh state, and "head moved, press g" when applicable.
+buffer-level folded `outdated-files` section. The header's heading leads
+with the PR's state, `Open`, `Draft`, `Merged` or `Closed`
+(`prrr-state-pr-status`): GitHub's as the last refetch saw it, else
+forge's, which is only as new as the last `forge-pull`. The header holds
+folded `description` and `discussion` sections (forge's `body` and
+`posts`, then the Discussion Comments forge has not pulled yet, sent and
+unsent) and a one-line status: PR, Range, "history rewritten" when the
+Range's start is not an ancestor of its end, Pending Review count, Outbox
+count, refresh state, and "head moved, press g" when applicable.
 
 **Section keymaps.** magit and forge give a section the keymap named after
 its type, and a section keymap wins over the mode's. A `discussion`

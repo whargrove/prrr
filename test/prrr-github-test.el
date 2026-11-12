@@ -323,6 +323,22 @@
   (should (equal "1111111111111111111111111111111111111111"
                  (plist-get (prrr-github-test--review-data) :head-oid))))
 
+(ert-deftest prrr-github-test-decode-review-data-pr-state ()
+  "The PR's state and draft flag, for the Review Buffer header."
+  (let ((data (prrr-github-test--review-data)))
+    (should (eq 'open (plist-get data :pr-state)))
+    (should-not (plist-get data :draft-p)))
+  (pcase-dolist (`(,state ,draft ,expected)
+                 '(("MERGED" nil merged) ("CLOSED" nil closed) ("OPEN" t open)
+                   ("SOMETHING_NEW" nil nil)))
+    (let ((data (prrr-github-decode-review-data
+                 `(data (repository (pullRequest (id . "PR_1") (headRefOid . "abc")
+                                                 (state . ,state) (isDraft . ,draft)
+                                                 (reviewThreads) (reviews) (files))))
+                 "PR_1")))
+      (should (eq expected (plist-get data :pr-state)))
+      (should (eq draft (plist-get data :draft-p))))))
+
 (ert-deftest prrr-github-test-decode-review-data-without-pending-review ()
   (let ((result (prrr-github-decode-review-data
                  '(data (repository (pullRequest (id . "PR_1") (headRefOid . "abc")
