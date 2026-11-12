@@ -339,6 +339,45 @@
       (should (eq expected (plist-get data :pr-state)))
       (should (eq draft (plist-get data :draft-p))))))
 
+(ert-deftest prrr-github-test-decode-review-data-submitted-reviews ()
+  "Everyone's submitted reviews, for the Discussion."
+  (let ((reviews (plist-get (prrr-github-test--review-data) :reviews)))
+    (should (cl-every #'prrr-submitted-review-p reviews))
+    (should (equal '("PRR_kwDOexample0000001" "PRR_kwDOexample0000002" "PRR_kwDOexample0000003")
+                   (mapcar #'prrr-submitted-review-review-id reviews)))
+    (should (cl-every (lambda (review)
+                        (equal "PR_kwDOexample0000001" (prrr-submitted-review-pr-id review)))
+                      reviews))
+    ;; A deleted account is a null author.
+    (should (equal '("example-bob" "example-me" nil)
+                   (mapcar #'prrr-submitted-review-author reviews)))
+    (should (equal '(changes-requested commented approved)
+                   (mapcar #'prrr-submitted-review-state reviews)))
+    (should (equal '("Please split the parser out." "" "")
+                   (mapcar #'prrr-submitted-review-body reviews)))
+    (should (equal "2026-09-02T10:00:00Z" (prrr-submitted-review-submitted-at (car reviews))))))
+
+(ert-deftest prrr-github-test-decode-submitted-review-crlf-and-dismissed ()
+  (let ((reviews
+         (plist-get
+          (prrr-github-decode-review-data
+           '(data (repository
+                   (pullRequest (id . "PR_1") (headRefOid . "abc")
+                                (reviewThreads) (reviews) (files)
+                                (timelineItems
+                                 ((id . "R_1") (author (login . "example-bob"))
+                                  (state . "DISMISSED") (body . "Wait.\r\nNo.")
+                                  (submittedAt . "2026-09-02T10:00:00Z"))
+                                 ;; Never expected, but skipped: another item
+                                 ;; type, and a pending review.
+                                 nil
+                                 ((id . "R_2") (state . "PENDING") (body . ""))))))
+           "PR_1")
+          :reviews)))
+    (should (equal '("R_1") (mapcar #'prrr-submitted-review-review-id reviews)))
+    (should (eq 'dismissed (prrr-submitted-review-state (car reviews))))
+    (should (equal "Wait.\nNo." (prrr-submitted-review-body (car reviews))))))
+
 (ert-deftest prrr-github-test-decode-review-data-without-pending-review ()
   (let ((result (prrr-github-decode-review-data
                  '(data (repository (pullRequest (id . "PR_1") (headRefOid . "abc")

@@ -77,6 +77,22 @@
   "Heading of a suggested change inside a comment."
   :group 'prrr)
 
+(defface prrr-verdict-approved '((t :inherit success))
+  "The Verdict of a Submitted Review that approved."
+  :group 'prrr)
+
+(defface prrr-verdict-changes-requested '((t :inherit error))
+  "The Verdict of a Submitted Review that requested changes."
+  :group 'prrr)
+
+(defface prrr-verdict-commented '((t :inherit font-lock-doc-face))
+  "The Verdict of a Submitted Review that commented."
+  :group 'prrr)
+
+(defface prrr-verdict-dismissed '((t :inherit shadow))
+  "The Verdict of a Submitted Review a maintainer dismissed."
+  :group 'prrr)
+
 
 (defvar-keymap prrr-thread-section-map
   :doc "Keys on a Thread, a File Comment and their Review Comments.
@@ -147,6 +163,31 @@ holds it no more."
       (propertize "  sent" 'font-lock-face 'magit-dimmed)
       "\n")
     (prrr-thread--insert-body body nil)))
+
+(defun prrr-thread-insert-submitted-review (review)
+  "Insert the `prrr-submitted-review' REVIEW in the Discussion.
+A section of type `submitted-review' whose value is the review's id:
+its author, Verdict and date, then its summary."
+  (let ((state (prrr-submitted-review-state review)))
+    (magit-insert-section (submitted-review (prrr-submitted-review-review-id review))
+      (magit-insert-heading
+        prrr-thread-indent
+        (propertize (or (prrr-submitted-review-author review) "ghost")
+                    'font-lock-face 'prrr-comment-author)
+        " "
+        (propertize (pcase state
+                      ('approved "approved")
+                      ('changes-requested "requested changes")
+                      ('dismissed "reviewed (dismissed)")
+                      (_ "reviewed"))
+                    'font-lock-face (intern (format "prrr-verdict-%s" state)))
+        "  "
+        (propertize (prrr-thread--date (prrr-submitted-review-submitted-at review))
+                    'font-lock-face 'prrr-comment-date)
+        "\n")
+      (let ((body (prrr-submitted-review-body review)))
+        (unless (string-blank-p (or body ""))
+          (prrr-thread--insert-body body nil))))))
 
 (defun prrr-thread--heading (thread comments with-path writes)
   "Return the heading line of THREAD, which holds COMMENTS.

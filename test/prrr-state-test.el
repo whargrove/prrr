@@ -1315,6 +1315,28 @@ BODY, REPLY-TO and CREATED-AT are its fields."
   (should-not (prrr-state-pr-status nil nil))
   (should-not (prrr-state-pr-status 'unknown nil)))
 
+(ert-deftest prrr-state-test-review-shown-p ()
+  "A submitted review shows in the Discussion when it says something.
+A Verdict of approve or request changes says something without a body;
+an empty comment review only holds line comments, shown in the diff."
+  (cl-flet ((shown (state body)
+              (prrr-state-review-shown-p
+               (prrr-submitted-review-create :review-id "R" :state state :body body))))
+    (should (shown 'approved ""))
+    (should (shown 'approved nil))
+    (should (shown 'changes-requested ""))
+    (should (shown 'commented "Looks fine overall."))
+    (should (shown 'dismissed "Superseded."))
+    (should-not (shown 'commented ""))
+    (should-not (shown 'commented " \n "))
+    (should-not (shown 'commented nil))
+    (should-not (shown 'dismissed ""))))
+
+(ert-deftest prrr-state-test-outbox-view-keeps-reviews ()
+  (let ((reviews (list (prrr-submitted-review-create :review-id "R" :state 'approved))))
+    (should (eq reviews (plist-get (prrr-state-outbox-view (list :reviews reviews) nil)
+                                   :reviews)))))
+
 (ert-deftest prrr-state-test-since-review-start ()
   (should (equal "abc" (prrr-state-since-review-start
                         (prrr-test-meta :viewer-latest-review

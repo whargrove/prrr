@@ -121,12 +121,16 @@ type is the symbol `[String!]' because ghub prints a vector type as
              (pullRequestReview id) (originalCommit oid)))
          (reviews [(:edges t) (states . (PENDING)) (author $me String!)]
            id (commit oid) body createdAt)
+         (timelineItems [(:edges t) (itemTypes . (PULL_REQUEST_REVIEW))]
+           "... on PullRequestReview { id author { login } state body submittedAt }\n")
          (files [(:edges t)] path viewerViewedState)))
-    "Threads, the viewer's Pending Review, Viewed flags, head and state of one PR.
+    "Threads, Pending and Submitted Reviews, Viewed flags, head and state of a PR.
 Variables: $owner, $name, $number and $me (the viewer's login).
 The pending review's own comments are not selected: pending comments
 appear in reviewThreads with state PENDING, which is where their side
-comes from (research 03, section 2)."))
+comes from (research 03, section 2).  Submitted Reviews come from
+timelineItems, not a second, aliased reviews connection: ghub cannot
+page a connection under an alias, and loops forever preparing one."))
 
 (defmacro prrr-github--query (host query-symbol variables &rest keys)
   "Send the query stored in QUERY-SYMBOL to HOST through `forge-query'.
@@ -287,13 +291,31 @@ FETCHED-AT is stamped on the Thread."
     ("DISMISSED" 'dismissed)
     (_ 'unviewed)))
 
+(defun prrr-github--submitted-review (node pr-id)
+  "Decode a submitted review NODE on PR-ID into a `prrr-submitted-review'.
+Line ends in the body become newlines, as in `prrr-github--comment'."
+  (let-alist node
+    (prrr-submitted-review-create
+     :review-id .id
+     :pr-id pr-id
+     :author .author.login
+     :state (pcase .state
+              ("APPROVED" 'approved)
+              ("CHANGES_REQUESTED" 'changes-requested)
+              ("DISMISSED" 'dismissed)
+              (_ 'commented))
+     :body (and .body (string-replace "\r\n" "\n" .body))
+     :submitted-at .submittedAt)))
+
 (defun prrr-github-decode-review-data (data pr-id &optional fetched-at)
   "Decode per-PR review DATA of PR-ID into a plist.
 Keys: :threads (list of `prrr-thread'), :comments (list of
 `prrr-comment' in Thread order), :pending-review (`prrr-pending-review'
-or nil), :viewed (list of `prrr-viewed'), :head-oid, :pr-state
-\(`open', `merged', `closed', or nil for a state GitHub added later)
-and :draft-p.  FETCHED-AT is stamped on Threads and Viewed rows.
+or nil), :viewed (list of `prrr-viewed'), :reviews (everyone's
+`prrr-submitted-review's; a timeline item that is no submitted review
+is skipped), :head-oid, :pr-state (`open', `merged',
+`closed', or nil for a state GitHub added later) and :draft-p.
+FETCHED-AT is stamped on Threads and Viewed rows.
 Return nil when DATA has no pull request (deleted, or a wrong number)."
   (let-alist (cdr (assq 'repository data))
     (when .pullRequest
@@ -318,6 +340,11 @@ Return nil when DATA has no pull request (deleted, or a wrong number)."
                                               :state (prrr-github--viewed-state .viewerViewedState)
                                               :fetched-at fetched-at)))
                       (alist-get 'files .pullRequest))
+              :reviews
+              (mapcar (lambda (review) (prrr-github--submitted-review review pr-id))
+                      (seq-filter (lambda (item)
+                                    (let-alist item (and .id (not (equal .state "PENDING")))))
+                                  (alist-get 'timelineItems .pullRequest)))
               :head-oid (alist-get 'headRefOid .pullRequest)
               :pr-state (pcase (alist-get 'state .pullRequest)
                           ("OPEN" 'open)

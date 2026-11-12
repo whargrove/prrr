@@ -102,6 +102,7 @@ forge objects (forge's own `id` is a composite, not the node id; its
 | `review-comment` | comment-id, thread-id, pr-id, author, body, created-at, updated-at, reply-to, review-id, state, local-state, agent-p, database-id                                | `state`: `pending` or `submitted` (GitHub's). `local-state`: `sent`, or `proposed` (milestone 7). `database-id`: GitHub's numeric id, which REST replies need.                                                                                                                                                             |
 | `pending-review` | pr-id, review-id, commit-oid, body, created-at                                                                                                      | At most one per PR for the viewer.                                                                                                                                                                                                                        |
 | `viewed`         | (pr-id, path), state, fetched-at                                                                                                                    | `state`: `viewed`, `unviewed`, `dismissed`. Shown and toggled in every Range.                                                                                                                                                                             |
+| `submitted-review` | review-id, pr-id, author, state, body, submitted-at                                                                                                 | Everyone's Submitted Reviews, from `timelineItems`. `state`: `approved`, `changes-requested`, `commented`, `dismissed`. Shown in the Discussion (section 6). |
 | `team`           | combined-slug, org, slug, fetched-at                                                                                                                | The viewer's Teams.                                                                                                                                                                                                                                       |
 | `pr-bookmark`    | pr-id, last-opened-head-oid, last-opened-at                                                                                                         | Local "since I last looked": the head shown when the Review Buffer was last left, a review submitted, or `prrr-mark-seen` run.                                                                                                                          |
 | `mute`           | pr-id, muted-at                                                                                                                                     | PRs the viewer muted (`prrr-mute`): hidden from the Review Queue for good, until unmuted. Local only; GitHub is never told.                                                                                                                           |
@@ -156,8 +157,12 @@ login } body createdAt lastEditedAt replyTo { id } state pullRequestReview
 { id } originalCommit { oid } }`, plus `reviews(first: 5, states:
 [PENDING], author: $me) { id commit { oid } body createdAt comments(first:
 100) {...} }`, plus `files(first: 100) { path viewerViewedState }`, plus
-`headRefOid`, `state` and `isDraft`. Costs 1 point per page (research 03,
-section 1). Threads with more than 100 comments page through `node(id:)`.
+`headRefOid`, `state` and `isDraft`, plus `timelineItems(first: 100,
+itemTypes: [PULL_REQUEST_REVIEW]) { ... on PullRequestReview { id author {
+login } state body submittedAt } }` for the Submitted Reviews (not an
+aliased second `reviews` connection: ghub cannot page under an alias).
+Costs 1 point per page (research 03, section 1). Threads with more than
+100 comments page through `node(id:)`.
 
 **GraphQL by default; REST only where GraphQL cannot do it.** Reads and
 writes both go through GraphQL. A write goes through REST only when
@@ -318,11 +323,14 @@ buffer-level folded `outdated-files` section. The header's heading leads
 with the PR's state, `Open`, `Draft`, `Merged` or `Closed`
 (`prrr-state-pr-status`): GitHub's as the last refetch saw it, else
 forge's, which is only as new as the last `forge-pull`. The header holds
-folded `description` and `discussion` sections (forge's `body` and
-`posts`, then the Discussion Comments forge has not pulled yet, sent and
-unsent) and a one-line status: PR, Range, "history rewritten" when the
-Range's start is not an ancestor of its end, Pending Review count, Outbox
-count, refresh state, and "head moved, press g" when applicable.
+folded `description` and `discussion` sections (forge's `body`; then
+forge's `posts` and the Submitted Reviews that say something, by time:
+those with a summary, approvals and change requests
+(`prrr-state-review-shown-p`); then the Discussion Comments forge has not
+pulled yet, sent and unsent) and a one-line status: PR, Range, "history
+rewritten" when the Range's start is not an ancestor of its end, Pending
+Review count, Outbox count, refresh state, and "head moved, press g" when
+applicable.
 
 **Section keymaps.** magit and forge give a section the keymap named after
 its type, and a section keymap wins over the mode's. A `discussion`
@@ -782,15 +790,16 @@ the entry. `generated_at` is RFC 3339. All become agent comments. Every entry is
 before anything is queued: one bad entry queues nothing.
 
 **Hooks.** Each is defined where it fires and its functions run one by
-one, so that a function that signals shows a message naming it, the
-others still run, and nothing stops the Outbox.
-`prrr-comment-created-hook` and `prrr-reply-created-hook` (`prrr-sync.el`)
-run with the stored `prrr-comment` once GitHub confirms it.
-`prrr-review-submitted-hook` (`prrr-sync.el`) runs with a plist `(:pr-id
-:verdict :body :commit)` once GitHub has the Submit; no submitted-review
-struct exists. `prrr-review-buffer-opened-hook` (`prrr-diff.el`) runs with
-the `forge-pullreq` at the end of `prrr-diff-open`, the Review Buffer
-current. `prrr-agent-invoke-function` is the single agent-specific seam.
+one, so that a function that signals shows a message naming it, the others
+still run, and nothing stops the Outbox. `prrr-comment-created-hook` and
+`prrr-reply-created-hook` (`prrr-sync.el`) run with the stored
+`prrr-comment` once GitHub confirms it. `prrr-review-submitted-hook`
+(`prrr-sync.el`) runs with a plist `(:pr-id :verdict :body :commit)` once
+GitHub has the Submit; the review's `prrr-submitted-review` arrives only
+with the next refetch. `prrr-review-buffer-opened-hook` (`prrr-diff.el`)
+runs with the `forge-pullreq` at the end of `prrr-diff-open`, the Review
+Buffer current. `prrr-agent-invoke-function` is the single agent-specific
+seam.
 
 **Send to agent.** `prrr-send-to-agent` (`@`) collects the PR summary,
 current Range, diff, Threads, Pending Review (agent comments and proposals

@@ -1,6 +1,7 @@
 ;; Review data of example-org/example-repo#1 as the forge-query callback
-;; receives it: reviewThreads, the viewer's PENDING review, files with
-;; viewerViewedState, the head oid, and the PR's state and draft flag.
+;; receives it: reviewThreads, the viewer's PENDING review, everyone's
+;; submitted reviews, files with viewerViewedState, the head oid, and
+;; the PR's state and draft flag.
 (data
  (repository
   (pullRequest
@@ -139,6 +140,22 @@
      (commit (oid . "1111111111111111111111111111111111111111"))
      (body . "")
      (createdAt . "2026-09-04T09:00:00Z")))
+   (timelineItems
+    ((id . "PRR_kwDOexample0000001")
+     (author (login . "example-bob"))
+     (state . "CHANGES_REQUESTED")
+     (body . "Please split the parser out.")
+     (submittedAt . "2026-09-02T10:00:00Z"))
+    ((id . "PRR_kwDOexample0000002")
+     (author (login . "example-me"))
+     (state . "COMMENTED")
+     (body . "")
+     (submittedAt . "2026-09-02T11:00:00Z"))
+    ((id . "PRR_kwDOexample0000003")
+     (author)
+     (state . "APPROVED")
+     (body . "")
+     (submittedAt . "2026-09-03T08:00:00Z")))
    (files
     ((path . "src/example.el") (viewerViewedState . "VIEWED"))
     ((path . "README.md") (viewerViewedState . "DISMISSED"))

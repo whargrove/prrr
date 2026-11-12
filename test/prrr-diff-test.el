@@ -675,6 +675,25 @@ would show the title, state and Discussion Comments of the day it opened."
         (should (string-match-p "Nice\\." (prrr-diff-test--text discussion)))
         (should-not (oref discussion keymap))))))
 
+(ert-deftest prrr-diff-test-discussion-shows-submitted-reviews ()
+  "Reviews that say something sit among the Discussion Comments by time.
+The fixture's empty comment review is left out: its line comments are
+Threads in the diff."
+  (let ((prrr-diff-test--posts
+         (list (forge-pullreq-post :id "post-1" :author "example-carol"
+                                   :created "2026-09-02T12:00:00Z" :body "Nice."))))
+    (prrr-diff-test--with-buffer (prrr-diff-test--store-fixture)
+      (let* ((discussion (magit-get-section '((discussion) (prrr-header) (diffbuf))))
+             (text (prrr-diff-test--text discussion)))
+        (should (string-match-p "\\`Discussion (3)" text))
+        (should (equal '(submitted-review post submitted-review)
+                       (mapcar (lambda (child) (oref child type)) (oref discussion children))))
+        (should (equal "PRR_kwDOexample0000001" (oref (car (oref discussion children)) value)))
+        (should (string-match-p
+                 "example-bob requested changes.*\n.*Please split the parser out\\." text))
+        (should (string-match-p "ghost approved" text))
+        (should-not (string-match-p "example-me" text))))))
+
 (ert-deftest prrr-diff-test-header-empty-description ()
   (prrr-db-with-test-db
     (prrr-test-with-repo
@@ -1298,7 +1317,8 @@ FROM and TO are the texts of the lines."
       (should (string-match-p "Pending Review: 1 comment" status))
       (should (string-match-p "Outbox: 1 unsent, 1 failed, O to act" status)))
     (let ((discussion (magit-get-section '((discussion) (prrr-header) (diffbuf)))))
-      (should (string-match-p "Discussion (1)" (prrr-diff-test--text discussion)))
+      ;; The fixture's two Submitted Reviews that show, and the unsent one.
+      (should (string-match-p "Discussion (3)" (prrr-diff-test--text discussion)))
       (should (string-match-p "Your Discussion Comment  failed: offline"
                               (prrr-diff-test--text discussion))))))
 

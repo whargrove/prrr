@@ -976,6 +976,7 @@ DATA's structs are never changed."
                                       (and (member id emptied) (not (gethash id live)))))
                                   threads))))
     (list :threads threads :comments comments :pending-review pending :viewed viewed
+          :reviews (plist-get data :reviews)
           :outbox rows :writes writes :discussion (nreverse discussion) :submit submit)))
 
 ;;;; Unconfirmed writes
@@ -1308,6 +1309,14 @@ the new head (SPEC section 8)."
                  (prrr-state-short-oid github)))
         ((and local shown (not (equal local shown)))
          "head moved, press g")))
+
+(defun prrr-state-review-shown-p (review)
+  "Non-nil when the `prrr-submitted-review' REVIEW shows in the Discussion.
+It does when it has a summary, or a Verdict of approve or request
+changes, which says something on its own.  A comment review without a
+summary only holds line comments, which are Threads in the diff."
+  (or (memq (prrr-submitted-review-state review) '(approved changes-requested))
+      (not (string-blank-p (or (prrr-submitted-review-body review) "")))))
 
 (defun prrr-state-pr-status (state draft-p)
   "Return the PR's state for the Review Buffer header, or nil.

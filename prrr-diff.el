@@ -700,6 +700,17 @@ the diff."
   "Return PULLREQ's Discussion Comments, oldest first."
   (oref pullreq posts))
 
+(defun prrr-diff--discussion (posts reviews)
+  "Return forge's POSTS and the Submitted REVIEWS that show, oldest first.
+REVIEWS are `prrr-submitted-review's; those
+`prrr-state-review-shown-p' rejects are left out.  A post and a review
+made at the same time keep that order."
+  (let ((entries (append (mapcar (lambda (post) (cons (oref post created) post)) posts)
+                         (mapcar (lambda (review)
+                                   (cons (prrr-submitted-review-submitted-at review) review))
+                                 (seq-filter #'prrr-state-review-shown-p reviews)))))
+    (mapcar #'cdr (sort entries (lambda (a b) (string< (or (car a) "") (or (car b) "")))))))
+
 (defun prrr-diff--outbox-status (data)
   "Describe the Outbox of the review DATA for the header, or return nil.
 An agent's proposals (`prrr-state-outbox-held-p') are counted apart:
@@ -775,8 +786,9 @@ as new as the last `forge-pull' (`prrr-state-pr-status')."
   "Insert the header of PULLREQ's Review Buffer.
 The PR's state badge (`prrr-diff--pr-badge') and title, a status line
 \(`prrr-diff--status-line' of VIEW and DATA), and hidden `description'
-and `discussion' sections.  The discussion lists forge's posts, then
-the Discussion Comments GitHub accepted that forge has not pulled yet
+and `discussion' sections.  The discussion lists forge's posts and
+DATA's Submitted Reviews by time (`prrr-diff--discussion'), then the
+Discussion Comments GitHub accepted that forge has not pulled yet
 \(`prrr-sync-posted-discussion'), then DATA's unsent ones."
   (magit-insert-section (prrr-header)
     (magit-insert-heading
@@ -794,15 +806,18 @@ the Discussion Comments GitHub accepted that forge has not pulled yet
           (prrr-diff--insert-note "No description")
         (forge-insert-post pullreq nil)))
     (let* ((posts (prrr-diff-posts pullreq))
+           (entries (prrr-diff--discussion posts (plist-get data :reviews)))
            (sent (prrr-sync-posted-discussion (oref pullreq their-id) posts))
            (unsent (plist-get data :discussion)))
       (magit-insert-section section (discussion nil t)
         ;; Without this, forge's `forge-discussion-section-map' applies.
         (oset section keymap nil)
         (magit-insert-heading (format "Discussion (%d)"
-                                      (+ (length posts) (length sent) (length unsent))))
-        (dolist (post posts)
-          (forge-insert-post post pullreq))
+                                      (+ (length entries) (length sent) (length unsent))))
+        (dolist (entry entries)
+          (if (prrr-submitted-review-p entry)
+              (prrr-thread-insert-submitted-review entry)
+            (forge-insert-post entry pullreq)))
         (dolist (post sent)
           (prrr-thread-insert-sent-post (plist-get post :body)))
         (pcase-dolist (`(,_id ,body ,row) unsent)

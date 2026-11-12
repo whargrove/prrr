@@ -97,6 +97,14 @@ REST endpoints take."
   "The viewer's Pending Review on one PR (table `pending-review')."
   pr-id review-id commit-oid body created-at)
 
+(cl-defstruct (prrr-submitted-review (:constructor prrr-submitted-review-create)
+                                     (:copier nil))
+  "A Submitted Review on one PR, anyone's (table `submitted-review').
+STATE is the Verdict: `approved', `changes-requested' or `commented', or
+`dismissed' once a maintainer dismissed it.  AUTHOR is nil for a deleted
+account."
+  review-id pr-id author state body submitted-at)
+
 (cl-defstruct (prrr-viewed (:constructor prrr-viewed-create) (:copier nil))
   "GitHub's Viewed flag for one file of one PR (table `viewed').
 STATE is `viewed', `unviewed' or `dismissed'."
@@ -140,6 +148,8 @@ when the write is waiting to be sent."
      ([(pr-id :primary-key) review-id commit-oid body created-at]))
     (viewed prrr-viewed
      ([pr-id path state fetched-at] (:primary-key [pr-id path])))
+    (submitted-review prrr-submitted-review
+     ([(review-id :primary-key) pr-id author state body submitted-at]))
     (team prrr-team
      ([(combined-slug :primary-key) org slug fetched-at]))
     (pr-bookmark prrr-bookmark
@@ -479,8 +489,9 @@ Review Comments; the count is of the comments, so it may be 0."
 (defun prrr-db-replace-review-data (pr-id data &optional renames)
   "Make DATA the only stored review data of PR-ID.
 DATA is the plist `prrr-github-decode-review-data' returns, or nil: its
-:threads, :comments, :pending-review and :viewed replace every
-`thread', `review-comment', `pending-review' and `viewed' row of PR-ID.
+:threads, :comments, :pending-review, :viewed and :reviews replace every
+`thread', `review-comment', `pending-review', `viewed' and
+`submitted-review' row of PR-ID.
 These tables hold only what GitHub sent or accepted; the Outbox's
 unsent writes live in the `outbox' table, which this leaves alone apart
 from RENAMES, an alist from local id to GitHub's applied to the PR's
@@ -500,12 +511,13 @@ since GitHub's answer never carries it.  One transaction."
                                               copy)
                                           comment))
                                       (plist-get data :comments)))))
-      (dolist (table '(thread review-comment pending-review viewed))
+      (dolist (table '(thread review-comment pending-review viewed submitted-review))
         (prrr-db-delete table :pr-id pr-id))
       (dolist (rows (list (plist-get data :threads)
                           (plist-get data :comments)
                           (delq nil (list (plist-get data :pending-review)))
-                          (plist-get data :viewed)))
+                          (plist-get data :viewed)
+                          (plist-get data :reviews)))
         (when rows
           (emacsql db (vector :insert-or-replace :into (prrr-db--table-of (car rows))
                               :values '$v1)
@@ -517,14 +529,19 @@ since GitHub's answer never carries it.  One transaction."
   "Return the stored review data of PR-ID.
 A plist like the DATA of `prrr-db-replace-review-data': :threads in the
 order they were stored, :comments oldest first, :pending-review or nil,
-and :viewed.  A PR never fetched has nil for each."
+:viewed, and :reviews oldest first.  A PR never fetched has nil for
+each."
   (list :threads (prrr-db-select 'thread :pr-id pr-id)
         :comments (sort (prrr-db-select 'review-comment :pr-id pr-id)
                         (lambda (a b)
                           (string< (or (prrr-comment-created-at a) "")
                                    (or (prrr-comment-created-at b) ""))))
         :pending-review (prrr-db-get 'pending-review pr-id)
-        :viewed (prrr-db-select 'viewed :pr-id pr-id)))
+        :viewed (prrr-db-select 'viewed :pr-id pr-id)
+        :reviews (sort (prrr-db-select 'submitted-review :pr-id pr-id)
+                       (lambda (a b)
+                         (string< (or (prrr-submitted-review-submitted-at a) "")
+                                  (or (prrr-submitted-review-submitted-at b) ""))))))
 
 ;;;; The Outbox
 

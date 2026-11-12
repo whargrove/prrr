@@ -330,7 +330,22 @@ One such row, a buffer say, would block every read of its table."
                      (mapcar #'prrr-comment-comment-id (plist-get data :comments))))
       (should (equal "PRR_kwDOexamplePending1"
                      (prrr-pending-review-review-id (plist-get data :pending-review))))
-      (should (= 3 (length (plist-get data :viewed)))))))
+      (should (= 3 (length (plist-get data :viewed))))
+      (should (equal '("PRR_kwDOexample0000001" "PRR_kwDOexample0000002"
+                       "PRR_kwDOexample0000003")
+                     (mapcar #'prrr-submitted-review-review-id (plist-get data :reviews)))))))
+
+(ert-deftest prrr-db-test-review-data-reviews-oldest-first ()
+  (prrr-db-with-test-db
+    (prrr-db-replace-review-data
+     prrr-db-test--pr
+     (list :reviews (list (prrr-submitted-review-create :review-id "R_2" :pr-id prrr-db-test--pr
+                                                        :submitted-at "2026-09-03T00:00:00Z")
+                          (prrr-submitted-review-create :review-id "R_1" :pr-id prrr-db-test--pr
+                                                        :submitted-at "2026-09-02T00:00:00Z"))))
+    (should (equal '("R_1" "R_2")
+                   (mapcar #'prrr-submitted-review-review-id
+                           (plist-get (prrr-db-review-data prrr-db-test--pr) :reviews))))))
 
 (ert-deftest prrr-db-test-review-data-replaces-old-rows ()
   "A Thread deleted on GitHub disappears; the Pending Review too once submitted."
@@ -345,12 +360,14 @@ One such row, a buffer say, would block every read of its table."
                                             "PRRT_kwDOexample0000001"))
                                    (plist-get data :comments))
              :pending-review nil
-             :viewed nil)))
+             :viewed nil
+             :reviews (cdr (plist-get data :reviews)))))
     (let ((data (prrr-db-review-data prrr-db-test--pr)))
       (should (= 4 (length (plist-get data :threads))))
       (should (= 4 (length (plist-get data :comments))))
       (should-not (plist-get data :pending-review))
-      (should-not (plist-get data :viewed)))))
+      (should-not (plist-get data :viewed))
+      (should (= 2 (length (plist-get data :reviews)))))))
 
 (ert-deftest prrr-db-test-review-data-other-pr-untouched ()
   (prrr-db-with-test-db
@@ -361,7 +378,7 @@ One such row, a buffer say, would block every read of its table."
 
 (ert-deftest prrr-db-test-review-data-never-fetched ()
   (prrr-db-with-test-db
-    (should (equal '(:threads nil :comments nil :pending-review nil :viewed nil)
+    (should (equal '(:threads nil :comments nil :pending-review nil :viewed nil :reviews nil)
                    (prrr-db-review-data "PR_never")))))
 
 ;;;; The Outbox

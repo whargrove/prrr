@@ -48,6 +48,10 @@ the package deals with. No implementation details live here.
 - **File Comment**: a Thread anchored to a whole file rather than to lines.
 - **Discussion Comment**: a top-level comment on the PR that is not anchored
   to code.
+- **Submitted Review**: a review someone submitted on the PR: its Verdict and
+  its optional summary. Those that say something (a summary, an approval, a
+  change request) show in the Review Buffer's discussion among the
+  Discussion Comments.
 - **Pending Review**: the user's batch of Review Comments that have been
   written but not yet submitted. GitHub holds it; only the author can see it.
 - **Immediate Publish**: posting a single Review Comment or Discussion Comment

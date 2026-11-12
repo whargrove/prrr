@@ -178,8 +178,10 @@ when that fails. The header shows the pull request's state (`Open`,
 `Draft`, `Merged` or `Closed`, as GitHub last told prrr) and title, the
 Range, your pending review's comment count, and `head moved, press g` when
 the pull request moved on. Folded below it are the description and the
-discussion; a Discussion Comment you just posted shows there, marked
-`sent`, until forge has pulled it.
+discussion: the Discussion Comments and, among them by time, every review
+that says something (a summary, an approval or a change request). A
+Discussion Comment you just posted shows there, marked `sent`, until forge
+has pulled it.
 
 Large diffs stay fast. The first files, up to `prrr-eager-files` files or
 `prrr-eager-lines` changed lines, are shown expanded. Every other file
