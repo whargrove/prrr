@@ -627,6 +627,40 @@ Off by default; `prrr-hide-viewed' starts a buffer with it on."
       (prrr-diff-setup-buffer (prrr-diff-test--pullreq))
       (should (equal first (prrr-diff-head))))))
 
+(ert-deftest prrr-diff-test-refresh-reloads-the-pullreq-from-forge ()
+  "A redraw shows what forge pulled since the buffer opened.
+A `forge-pullreq' keeps the slots it read, so the buffer's own object
+would show the title, state and Discussion Comments of the day it opened."
+  (prrr-diff-test--with-buffer nil
+    (let* ((stored (prrr-diff-test--pullreq))
+           (pulled (prrr-diff-test--pullreq))
+           (asked nil))
+      (oset stored closql-database 'example-db)
+      (oset pulled title "Example change, renamed")
+      (oset pulled state 'merged)
+      (setq prrr-diff--pullreq stored
+            forge-buffer-topic stored)
+      (cl-letf (((symbol-function 'forge-get-repository)
+                 (lambda (pullreq) (and (eq pullreq stored) 'example-repo)))
+                ((symbol-function 'forge-get-pullreq)
+                 (lambda (repo number) (push (list repo number) asked) pulled)))
+        (magit-refresh-buffer))
+      (should (equal '((example-repo 1)) asked))
+      (should (eq pulled prrr-diff--pullreq))
+      (should (eq pulled forge-buffer-topic))
+      (goto-char (point-min))
+      (should (looking-at "Merged #1 Example change, renamed$")))))
+
+(ert-deftest prrr-diff-test-refresh-keeps-a-pullreq-forge-no-longer-has ()
+  (prrr-diff-test--with-buffer nil
+    (let ((stored (prrr-diff-test--pullreq)))
+      (oset stored closql-database 'example-db)
+      (setq prrr-diff--pullreq stored)
+      (cl-letf (((symbol-function 'forge-get-repository) (lambda (_pullreq) 'example-repo))
+                ((symbol-function 'forge-get-pullreq) (lambda (_repo _number) nil)))
+        (magit-refresh-buffer))
+      (should (eq stored prrr-diff--pullreq)))))
+
 (ert-deftest prrr-diff-test-header-description-and-discussion ()
   (let ((prrr-diff-test--posts
          (list (forge-pullreq-post :id "post-1" :author "example-bob"

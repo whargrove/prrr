@@ -816,15 +816,29 @@ just found, so only the other kinds are checked."
   (unless (eq (prrr-range-kind range) 'default)
     (seq-find (lambda (oid) (not (magit-commit-p oid))) (list start end))))
 
+(defun prrr-diff--reload-pullreq (pullreq)
+  "Return PULLREQ as forge's database holds it now.
+A `forge-pullreq' keeps every slot it has read, its Discussion Comments
+too, so the object a Review Buffer opened with goes stale when forge
+pulls; forge's own topic buffers reload theirs on every refresh as
+well.  PULLREQ itself when forge never stored it or no longer has it."
+  (or (and (oref pullreq closql-database)
+           (forge-get-pullreq (forge-get-repository pullreq) (oref pullreq number)))
+      pullreq))
+
 (defun prrr-diff-refresh-buffer ()
   "Insert the Review Buffer of `prrr-diff--pullreq' from git and the database.
 The refresh function of `prrr-diff-mode', run by `magit-refresh-buffer'.
+It first reloads the PR from forge (`prrr-diff--reload-pullreq'), so
+the header shows what forge last pulled.
 It diffs the commits of `prrr-diff--range' (`prrr-state-range-ends').
 The PR head is the one the buffer already shows, if any: only opening
 the buffer and `prrr-refresh' move it to the head forge fetched, so
 nothing changes under the user when forge fetches a new head.  The
 review data is `prrr-sync-review-data''s: what GitHub sent, with the
 Outbox's writes applied."
+  (setq prrr-diff--pullreq (prrr-diff--reload-pullreq prrr-diff--pullreq)
+        forge-buffer-topic prrr-diff--pullreq)
   (let* ((pullreq prrr-diff--pullreq)
          (range prrr-diff--range)
          (ref (prrr-diff--head-ref pullreq))
