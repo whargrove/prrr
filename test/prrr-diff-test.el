@@ -873,6 +873,21 @@ highlight overlays magit laid, each as (START END FACE)."
                           (overlay-get overlay 'font-lock-face)))
                   magit-section-highlight-overlays))))
 
+(ert-deftest prrr-diff-test-description-highlights-only-its-heading ()
+  "Point in the description highlights its author line, not its text."
+  (prrr-diff-test--with-buffer nil
+    (let* ((description (magit-get-section '((description) (prrr-header) (diffbuf))))
+           (post (car (oref description children))))
+      (magit-section-show description)
+      (dolist (position (list (oref post content) (oref description start)))
+        (goto-char position)
+        ;; The command loop forgets the focused sections before each command.
+        (setq magit-section-focused-sections nil)
+        (magit-section-update-highlight t)
+        (should magit-section-highlight-overlays)
+        (dolist (overlay magit-section-highlight-overlays)
+          (should (<= (overlay-end overlay) (oref post content))))))))
+
 (ert-deftest prrr-diff-test-hunk-highlight-nil-marks-nothing ()
   "By default the hunk at point gets no overlay and keeps its plain faces.
 magit's own method would overlay the body up to the first Thread."

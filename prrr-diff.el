@@ -439,6 +439,21 @@ The diff lines are painted by `magit-section-paint' instead, under
                                    (or (oref section content) (oref section end))
                                    (oref section heading-highlight-face))))
 
+(cl-defmethod magit-section-highlight ((section magit-section)
+                                       &context (major-mode prrr-diff-mode))
+  "Highlight SECTION, but only the heading of the description's post.
+In MAJOR-MODE `prrr-diff-mode' only.  magit's method would lay its
+overlay over the whole description, which is prose to read, not a
+thing to act on; its heading line still shows where point is.  Every
+other section is highlighted as magit does."
+  (if (and (eq (oref section type) 'post)
+           (oref section parent)
+           (eq (oref (oref section parent) type) 'description))
+      (magit-section-highlight-range (oref section start)
+                                     (or (oref section content) (oref section end))
+                                     (oref section heading-highlight-face))
+    (cl-call-next-method)))
+
 (cl-defmethod magit-section-get-relative-position ((section magit-hunk-section)
                                                    &context (major-mode prrr-diff-mode))
   "Return where point is in SECTION in MAJOR-MODE `prrr-diff-mode'.

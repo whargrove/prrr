@@ -346,7 +346,10 @@ leaves to one, and trims. The rest is fontified in gfm-mode; when
 is filled on its own (`prrr-diff--wrap-lines`), with markdown-mode's
 adaptive prefix, never inside a link (`prrr-diff--inside-link-p`), and
 code blocks, tables and reference definitions keep their lines. Nothing
-left reads "No description".
+left reads "No description". With point in the description, only its
+post's heading (author and age) is highlighted: a `prrr-diff-mode`
+`&context` method of `magit-section-highlight` keeps magit's overlay off
+the prose.
 
 **Jira.** Under the status line, a `Jira` line lists the PR's Jira
 issues as buttons that `browse-url` them; `t` (`prrr-browse-jira`) opens
