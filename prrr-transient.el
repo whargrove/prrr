@@ -169,6 +169,7 @@
    ["Open"
     ("o" "topic" prrr-open-topic)
     ("b" "browse on GitHub" prrr-browse)
+    ("t" "Jira issue" prrr-browse-jira)
     ("B" "checkout" prrr-checkout)]
    ["Sync"
     ("g" "refresh" prrr-refresh)

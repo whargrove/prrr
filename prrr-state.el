@@ -1141,6 +1141,112 @@ the new file."
   (when (seq-some (lambda (line) (eq (car line) ?-)) lines)
     (user-error "A suggestion replaces lines of the new file; the region has removed lines"))
   (concat "```suggestion\n" (mapconcat #'cdr lines "\n") "\n```\n"))
+;;;; Descriptions
+
+(defconst prrr-state-html-comment '("<!--" . "-->")
+  "The strip directive of an HTML comment, which GitHub does not show.")
+
+(defun prrr-state--strip-blocks (text start end)
+  "Return TEXT without its blocks from a match of START to one of END.
+START and END are regexps; a block runs from a match of START through
+the next match of END after it, or through the end of TEXT when END
+never matches, as GitHub hides an unclosed HTML comment."
+  (let ((pos 0) (parts nil))
+    (while (and pos (< pos (length text)) (string-match start text pos))
+      (let ((from (match-beginning 0)) (after (match-end 0)))
+        (push (substring text pos from) parts)
+        (setq pos (and (string-match end text after)
+                       ;; An empty match must still move on.
+                       (max (match-end 0) (1+ from))))))
+    (when pos
+      (push (substring text (min pos (length text))) parts))
+    (apply #'concat (nreverse parts))))
+
+(defun prrr-state-strip (text directives)
+  "Return TEXT without what DIRECTIVES match.
+Each directive is a regexp, every match of which is removed, or a cons
+\(START . END) of regexps, which removes each block from a match of
+START through the next match of END (`prrr-state--strip-blocks').
+Directives apply in order, each to what those before it left; case
+matters."
+  (let ((case-fold-search nil))
+    (dolist (directive directives text)
+      (setq text (if (stringp directive)
+                     (replace-regexp-in-string directive "" text t t)
+                   (prrr-state--strip-blocks text (car directive) (cdr directive)))))))
+
+(defun prrr-state-description (body directives)
+  "Return the pull request BODY as the Review Buffer shows it.
+Line ends made LF, what DIRECTIVES match stripped (`prrr-state-strip'),
+each run of blank lines the stripping leaves made one, and the whole
+trimmed.  \"\" when nothing is left."
+  (let ((text (prrr-state-strip (string-replace "\r\n" "\n" (or body "")) directives)))
+    (string-trim (replace-regexp-in-string "\n\\(?:[ \t]*\n\\)\\{2,\\}" "\n\n" text t t))))
+
+(defconst prrr-state--jira-key "[A-Z][A-Z0-9_]+-[1-9][0-9]*"
+  "A regexp matching a Jira issue key of any project.")
+
+(defconst prrr-state--jira-browse "https?://[^][ \t\n()<>\"']+/browse/"
+  "A regexp matching a Jira issue link up to its key.")
+
+(defun prrr-state--jira-keys (text key &optional prefix)
+  "Return the keys matching the regexp KEY in TEXT, in order.
+A key stands alone: no letter, digit or underscore touches it.  PREFIX
+non-nil is a regexp that must come right before it instead."
+  (let ((case-fold-search nil)
+        (regexp (concat (or prefix "\\(?:\\`\\|[^[:alnum:]_]\\)")
+                        "\\(" key "\\)\\(?:[^[:alnum:]_]\\|\\'\\)"))
+        (keys nil)
+        (pos 0))
+    (while (string-match regexp text pos)
+      (push (match-string 1 text) keys)
+      (setq pos (match-end 1)))
+    (nreverse keys)))
+
+(defun prrr-state--mergefast-jira (body)
+  "Return the text of BODY's mergefast Jira block, or nil.
+mergefast writes a pull request's Jira keys between the comments
+<!-- mergefast:jira --> and <!-- /mergefast:jira -->."
+  (let ((case-fold-search nil))
+    (when-let* ((start (and (string-match "<!--[ \t]*mergefast:jira[ \t]*-->" body)
+                            (match-end 0)))
+                (end (string-match "<!--[ \t]*/mergefast:jira[ \t]*-->" body start)))
+      (substring body start end))))
+
+(defun prrr-state-jira-links (title body &optional url-format projects)
+  "Return the Jira issues of a pull request, as (KEY . URL) pairs.
+TITLE and BODY are the pull request's.  The keys, in this order and
+each once: those in TITLE, those in BODY's mergefast Jira block
+\(`prrr-state--mergefast-jira'), those BODY links to as
+.../browse/KEY, and, when PROJECTS is non-nil, any other key in
+BODY.  BODY's HTML comments do not count: GitHub does not show them.
+PROJECTS non-nil, a list of Jira project keys such as (\"ABC\"),
+keeps only their keys.
+
+A key's URL is URL-FORMAT with the key for its %s when URL-FORMAT is
+non-nil, else the key after the first .../browse/ link of BODY.
+Without either there are no URLs, and the result is nil."
+  (let* ((body (string-replace "\r\n" "\n" (or body "")))
+         (shown (prrr-state-strip body (list prrr-state-html-comment)))
+         (key (if projects
+                  (concat (regexp-opt projects) "-[1-9][0-9]*")
+                prrr-state--jira-key))
+         (base (and (not url-format)
+                    (let ((case-fold-search nil))
+                      (and (string-match (concat "\\(" prrr-state--jira-browse "\\)"
+                                                 prrr-state--jira-key)
+                                         shown)
+                           (match-string 1 shown)))))
+         (keys (delete-dups
+                (append (prrr-state--jira-keys (or title "") key)
+                        (prrr-state--jira-keys (or (prrr-state--mergefast-jira body) "") key)
+                        (prrr-state--jira-keys shown key prrr-state--jira-browse)
+                        (and projects (prrr-state--jira-keys shown key))))))
+    (and (or url-format base)
+         (mapcar (lambda (key)
+                   (cons key (if url-format (format url-format key) (concat base key))))
+                 keys))))
+
 ;;;; Suggestions
 
 (defun prrr-state-split-suggestions (body)

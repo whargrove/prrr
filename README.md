@@ -183,6 +183,31 @@ that says something (a summary, an approval or a change request). A
 Discussion Comment you just posted shows there, marked `sent`, until forge
 has pulled it.
 
+The description shows as GitHub does. Its HTML comments, such as a
+pull request template's guidance, are left out, and each line stays a
+line; a long one wraps under its list marker, never inside a link.
+`prrr-description-strip` says what to leave out. Add the placeholders
+your template has that authors leave in:
+
+```elisp
+(add-to-list 'prrr-description-strip
+             "^{ description of what changes are being made and why }$" t)
+```
+
+When the pull request names Jira issues, a `Jira` line under the header
+lists them, each a button that opens the issue, and `t` opens one from
+anywhere in the buffer. The issues are those in the title, in a
+mergefast Jira block (`<!-- mergefast:jira -->`) and in the description's
+Jira links. Their URLs follow the description's first Jira link, or
+`prrr-jira-url-format`. Set it so pull requests without a Jira link get
+the line too, and set `prrr-jira-projects` to also count every bare key
+of your projects:
+
+```elisp
+(setq prrr-jira-url-format "https://example.atlassian.net/browse/%s"
+      prrr-jira-projects '("ABC"))
+```
+
 Large diffs stay fast. The first files, up to `prrr-eager-files` files or
 `prrr-eager-lines` changed lines, are shown expanded. Every other file
 loads when you first expand it.
@@ -252,6 +277,7 @@ rules, so a changed `treesit-font-lock-level` applies.
 | `z` / `Z` | `prrr-collapse-all` / `prrr-expand-all`             | Fold or expand every file                  |
 | `o`       | `prrr-open-topic`                                   | forge's topic buffer                       |
 | `b`       | `prrr-browse`                                       | Open the PR on GitHub                      |
+| `t`       | `prrr-browse-jira`                                  | Open the PR's Jira issue                   |
 | `B`       | `prrr-checkout`                                     | Check out the PR's branch                  |
 | `L`       | `prrr-toggle-highlight`                             | Toggle syntax highlighting in this buffer  |
 | `@`       | `prrr-send-to-agent`                                | Send the review to an agent                |
@@ -272,6 +298,9 @@ and `q` work as in any magit diff.
 | `prrr-highlight-modes`     | built-in | ts-mode by file-name regexp or major mode, where `foo-ts-mode` misses    |
 | `prrr-hunk-highlight`      | `nil`    | Mark the hunk at point: `nil` not at all, `heading`, or `body` as magit  |
 | `prrr-hide-viewed`         | `nil`    | Start every Review Buffer with the Viewed files left out (`V` toggles)   |
+| `prrr-description-strip`   | comments | Regexps, or (START . END) blocks, left out of the description           |
+| `prrr-jira-url-format`     | `nil`    | A Jira issue's URL with `%s` for its key; `nil` follows the description's Jira links |
+| `prrr-jira-projects`       | `nil`    | Jira project keys; when set, only theirs count, bare keys included        |
 
 ## Commenting and reviewing
 

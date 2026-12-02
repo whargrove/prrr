@@ -133,12 +133,18 @@
 (defconst prrr-diff-test--pr "PR_kwDOexample0000001"
   "The PR of the review-data fixture.")
 
+(defvar prrr-diff-test--title "Example change"
+  "The title of the fixture pull request.")
+
+(defvar prrr-diff-test--body "Why this change."
+  "The description of the fixture pull request.")
+
 (defun prrr-diff-test--pullreq ()
   "The fixture repository's pull request, as forge would hold it."
-  (forge-pullreq :id "forge-1" :number 1 :title "Example change" :their-id prrr-diff-test--pr
+  (forge-pullreq :id "forge-1" :number 1 :title prrr-diff-test--title :their-id prrr-diff-test--pr
                  :state 'open :draft-p nil
                  :base-rev prrr-test-repo-base :author "example-alice"
-                 :created "2026-09-01T00:00:00Z" :body "Why this change."))
+                 :created "2026-09-01T00:00:00Z" :body prrr-diff-test--body))
 
 (defun prrr-diff-test--store-fixture ()
   "Store the review-data fixture for the fixture PR.
@@ -710,6 +716,86 @@ Threads in the diff."
                          (prrr-diff-test--text
                           (magit-get-section '((description) (prrr-header) (diffbuf)))))))
             (kill-buffer buffer)))))))
+
+(ert-deftest prrr-diff-test-description-as-github-shows-it ()
+  "HTML comments go, lines are never joined, and links never break."
+  (let ((prrr-diff-test--body
+         (concat "Why this change.\r\n\r\n<!--====\r\nTemplate guidance.\r\n====-->\r\n\r\n---\r\n\r\n"
+                 "### Merge Criteria\r\n\r\n"
+                 "**Primary reviewer** @example-bob\r\n**Compatibility breaks** N/A\r\n\r\n"
+                 "### Tasks\r\n\r\n- [ ] Run the system tests by following [this link]"
+                 "(https://ci.example.com/buildConfiguration/Composite?branch=task%2Fexample)"
+                 " and running that pipeline against the latest commit on your branch.\r\n"))
+        (prrr-description-strip (list prrr-state-html-comment))
+        (forge-post-fill-region t))
+    (prrr-diff-test--with-buffer nil
+      (let* ((text (prrr-diff-test--text
+                    (magit-get-section '((description) (prrr-header) (diffbuf)))))
+             (task (substring text (string-match "^- \\[ \\]" text))))
+        (should-not (string-match-p "Template guidance\\|<!--\\|\r" text))
+        (should (string-match-p "^Why this change\\.\n\n---\n" text))
+        (should (string-match-p "^\\*\\*Primary reviewer\\*\\* @example-bob\n\\*\\*Compatibility" text))
+        ;; The link shows as its text, as on GitHub, and wraps with the line.
+        (should-not (string-match-p "https:" text))
+        (should (string-match-p "following this link and running" text))
+        ;; The long task wraps under its checkbox.
+        (should (string-match-p "\\`- \\[ \\] Run[^\n]*\n +[^ \n]" task))
+        (should (string-match-p "branch\\.\n" task))
+        (let ((opened nil))
+          (cl-letf (((symbol-function 'browse-url) (lambda (url &rest _) (push url opened))))
+            (goto-char (oref (magit-get-section '((description) (prrr-header) (diffbuf))) start))
+            (search-forward "this link")
+            (backward-char)
+            ;; RET reaches the button through the section's keymap.
+            (call-interactively (keymap-lookup nil "RET"))
+            (should (equal '("https://ci.example.com/buildConfiguration/Composite?branch=task%2Fexample")
+                           opened))))))))
+
+(ert-deftest prrr-diff-test-description-links-in-code-stay ()
+  (let ((prrr-diff-test--body "Write `[text](https://example.com)` for a link.\n\n![logo](https://example.com/logo.png)"))
+    (prrr-diff-test--with-buffer nil
+      (let ((text (prrr-diff-test--text
+                   (magit-get-section '((description) (prrr-header) (diffbuf))))))
+        (should (string-match-p "`\\[text\\](https://example\\.com)`" text))
+        (should (string-match-p "!\\[logo\\](https://example\\.com/logo\\.png)" text))))))
+
+(ert-deftest prrr-diff-test-description-strip-is-customizable ()
+  (let ((prrr-diff-test--body "{ description of the change }\n\nWhy this change.")
+        (prrr-description-strip '("^{ description of the change }$")))
+    (prrr-diff-test--with-buffer nil
+      (let ((text (prrr-diff-test--text
+                   (magit-get-section '((description) (prrr-header) (diffbuf))))))
+        (should-not (string-match-p "{" text))
+        (should (string-match-p "Why this change\\." text)))))
+  (let ((prrr-diff-test--body "<!-- Only the template's guidance. -->"))
+    (prrr-diff-test--with-buffer nil
+      (should (string-match-p "No description"
+                              (prrr-diff-test--text
+                               (magit-get-section '((description) (prrr-header) (diffbuf)))))))))
+
+(ert-deftest prrr-diff-test-jira-line-and-command ()
+  (let ((prrr-diff-test--title "ABC-1: Example change")
+        (prrr-diff-test--body "Why.\n\nSee [ABC-2](https://example.atlassian.net/browse/ABC-2).")
+        (prrr-jira-url-format nil)
+        (prrr-jira-projects nil)
+        (opened nil))
+    (prrr-diff-test--with-buffer nil
+      (cl-letf (((symbol-function 'browse-url) (lambda (url &rest _) (push url opened))))
+        (goto-char (point-min))
+        (should (re-search-forward "^Jira  ABC-1  ABC-2$" nil t))
+        (search-backward "ABC-2")
+        (push-button)
+        (should (equal '("https://example.atlassian.net/browse/ABC-2") opened))
+        (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "ABC-1")))
+          (prrr-browse-jira))
+        (should (equal "https://example.atlassian.net/browse/ABC-1" (car opened)))))))
+
+(ert-deftest prrr-diff-test-no-jira-line-without-an-issue ()
+  (let ((prrr-jira-url-format nil))
+    (prrr-diff-test--with-buffer nil
+      (goto-char (point-min))
+      (should-not (re-search-forward "^Jira" nil t))
+      (should-error (prrr-browse-jira) :type 'user-error))))
 
 ;;;; Opening
 

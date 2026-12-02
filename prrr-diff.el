@@ -82,6 +82,39 @@ highlighted along with it."
                  (const :tag "The heading and the diff lines" body))
   :group 'prrr)
 
+(defcustom prrr-description-strip (list prrr-state-html-comment)
+  "What a Review Buffer leaves out of a pull request's description.
+Each entry is a regexp, every match of which is left out, or a cons
+\(START . END) of regexps, which leaves out each block from a match of
+START through the next match of END, or through the end when END never
+matches.  Entries apply in order, each to what those before it left,
+and case matters.  The default leaves out HTML comments, as GitHub
+does, so a pull request template's guidance does not show.
+
+Add the placeholders a template has that authors leave in, for example
+\"^{ description of what changes are being made and why }$\"."
+  :type '(repeat (choice (regexp :tag "Text")
+                         (cons :tag "Block" (regexp :tag "From") (regexp :tag "Through"))))
+  :group 'prrr)
+
+(defcustom prrr-jira-url-format nil
+  "The URL of a Jira issue, with %s for its key, or nil.
+For example \"https://example.atlassian.net/browse/%s\".  nil takes
+the site from the first Jira link of the pull request's description,
+so a description without one has no Jira shortcut."
+  :type '(choice (const :tag "From the description's Jira links" nil)
+                 (string :tag "URL format"))
+  :group 'prrr)
+
+(defcustom prrr-jira-projects nil
+  "The Jira projects whose issues a pull request can name, or nil.
+A list of project keys, such as (\"ABC\").  When non-nil, only their
+keys count, wherever they are in the title or the description.  nil
+counts a key of any project in the title, in a mergefast Jira block or
+in a Jira link of the description (`prrr-state-jira-links')."
+  :type '(repeat (string :tag "Project key"))
+  :group 'prrr)
+
 ;;;; Changed files
 
 (cl-defstruct (prrr-diff-file (:constructor prrr-diff-file-create) (:copier nil))
@@ -570,6 +603,7 @@ See `prrr-diff-file-section-map' for why it exists.")
      "Z" #'prrr-expand-all
      "o" #'prrr-open-topic
      "b" #'prrr-browse
+     "t" #'prrr-browse-jira
      "B" #'prrr-checkout
      "g" #'prrr-refresh
      "G" #'prrr-refetch
@@ -782,11 +816,136 @@ as new as the last `forge-pull' (`prrr-state-pr-status')."
          (propertize (capitalize (symbol-name state))
                      'font-lock-face (intern (format "prrr-diff-pr-%s" state))))))
 
+(define-button-type 'prrr-link
+  'action (lambda (button) (browse-url (button-get button 'prrr-url)))
+  'follow-link t
+  'face 'link)
+
+(defvar prrr-diff-description-section-map
+  (make-composed-keymap (list button-map) forge-post-section-map)
+  "Keymap of the description's post section.
+A section's keymap covers its text and hides a button's own, so this
+one adds `button-map' (RET and mouse-2 push the link at point) to
+forge's `forge-post-section-map'.")
+
+(defun prrr-diff--shorten-links ()
+  "Show each inline Markdown link as its text, a button opening its URL.
+As GitHub shows it, so a long URL no longer stretches its line.
+Images, and links in code, are left as written."
+  (goto-char (point-min))
+  (while (re-search-forward markdown-regex-link-inline nil t)
+    (let ((start (match-beginning 0))
+          (text (match-string-no-properties 3))
+          (url (match-string-no-properties 6)))
+      (unless (or (match-beginning 1)
+                  (string-empty-p text)
+                  (markdown-code-block-at-pos start)
+                  (markdown-inline-code-at-pos-p start))
+        (delete-region start (match-end 0))
+        (goto-char start)
+        (insert-text-button text :type 'prrr-link 'prrr-url url 'help-echo url)))))
+
+(defun prrr-diff--inside-link-p ()
+  "Return non-nil when point is inside a link, not at its ends.
+A `fill-nobreak-predicate': a line may break before or after a link,
+never within it.  A link is a button of `prrr-diff--shorten-links' or
+Markdown that remains, such as a reference link.
+`markdown-inside-link-p' counts the link's start too, so a long link
+would push its preceding words onto lines of their own."
+  (or (and (> (point) (point-min))
+           (let ((button (get-text-property (point) 'button)))
+             (and button (eq button (get-text-property (1- (point)) 'button)))))
+      (save-match-data
+        (and (thing-at-point-looking-at (markdown-make-regex-link-generic))
+             (< (match-beginning 0) (point) (match-end 0))))))
+
+(defun prrr-diff--wrap-lines ()
+  "Wrap each long line of the Markdown buffer on its own.
+GitHub breaks a pull request's description at each newline, so lines
+are never joined, as `fill-region' would.  A line wider than
+`fill-column' wraps at its spaces outside Markdown links, under its
+list marker or quote; code blocks, tables and reference definitions
+keep their lines."
+  (add-hook 'fill-nobreak-predicate #'prrr-diff--inside-link-p nil t)
+  (goto-char (point-min))
+  (while (not (eobp))
+    (let ((start (point)))
+      (end-of-line)
+      (if (or (<= (current-column) fill-column)
+              (markdown-code-block-at-pos start)
+              (save-excursion (goto-char start)
+                              (or (markdown-table-at-point-p)
+                                  (markdown-line-is-reference-definition-p))))
+          (forward-line 1)
+        ;; The marker moves past the line's new breaks.
+        (let ((end (copy-marker (point) t)))
+          (fill-region-as-paragraph start end)
+          (goto-char end)
+          (set-marker end nil)
+          (forward-line 1))))))
+
+(defun prrr-diff--markdown (text)
+  "Return the Markdown TEXT fontified for the Review Buffer.
+gfm-mode's faces, as `font-lock-face' so magit keeps them, and inline
+links shown as their text (`prrr-diff--shorten-links').  When
+`forge-post-fill-region' is non-nil, as for forge's posts, long lines
+wrap one by one (`prrr-diff--wrap-lines')."
+  (with-temp-buffer
+    (delay-mode-hooks (prrr-comment--parent-mode))
+    (insert text)
+    (font-lock-ensure)
+    (when (derived-mode-p 'markdown-mode)
+      (prrr-diff--shorten-links)
+      (when forge-post-fill-region
+        (prrr-diff--wrap-lines)))
+    (let ((pos (point-min)))
+      (while (< pos (point-max))
+        (let ((next (next-single-property-change pos 'face nil (point-max))))
+          (put-text-property pos next 'font-lock-face (get-text-property pos 'face))
+          (setq pos next))))
+    (remove-list-of-text-properties (point-min) (point-max) '(face))
+    (buffer-string)))
+
+(defun prrr-diff--insert-description (pullreq)
+  "Insert the hidden `description' section of PULLREQ.
+Its body as `prrr-state-description' makes it, with what
+`prrr-description-strip' matches left out, under forge's post heading
+\(author and age); \"No description\" when nothing is left."
+  (let ((body (prrr-state-description (oref pullreq body) prrr-description-strip)))
+    (magit-insert-section (description nil t)
+      (magit-insert-heading "Description")
+      (if (string-empty-p body)
+          (prrr-diff--insert-note "No description")
+        (magit-insert-section section (post pullreq)
+          (oset section keymap 'prrr-diff-description-section-map)
+          (forge-insert-post-heading pullreq nil)
+          (insert (prrr-diff--markdown body) "\n\n"))))))
+
+(defun prrr-diff--jira-links (pullreq)
+  "Return PULLREQ's Jira issues as (KEY . URL) pairs.
+See `prrr-state-jira-links', `prrr-jira-url-format' and
+`prrr-jira-projects'."
+  (prrr-state-jira-links (oref pullreq title) (oref pullreq body)
+                         prrr-jira-url-format prrr-jira-projects))
+
+(defun prrr-diff--insert-jira (pullreq)
+  "Insert a line of PULLREQ's Jira issues, each a button that opens it.
+Nothing when it names none (`prrr-diff--jira-links').
+`prrr-browse-jira' opens one from anywhere in the buffer."
+  (when-let* ((links (prrr-diff--jira-links pullreq)))
+    (insert (propertize "Jira" 'font-lock-face 'magit-dimmed))
+    (pcase-dolist (`(,key . ,url) links)
+      (insert "  ")
+      (insert-text-button key :type 'prrr-link 'prrr-url url
+                          'help-echo (format "Open %s in Jira" key)))
+    (insert "\n")))
+
 (defun prrr-diff--insert-header (pullreq view data)
   "Insert the header of PULLREQ's Review Buffer.
 The PR's state badge (`prrr-diff--pr-badge') and title, a status line
-\(`prrr-diff--status-line' of VIEW and DATA), and hidden `description'
-and `discussion' sections.  The discussion lists forge's posts and
+\(`prrr-diff--status-line' of VIEW and DATA), its Jira issues
+\(`prrr-diff--insert-jira'), and hidden `description' and
+`discussion' sections.  The discussion lists forge's posts and
 DATA's Submitted Reviews by time (`prrr-diff--discussion'), then the
 Discussion Comments GitHub accepted that forge has not pulled yet
 \(`prrr-sync-posted-discussion'), then DATA's unsent ones."
@@ -800,11 +959,8 @@ Discussion Comments GitHub accepted that forge has not pulled yet
     (insert (propertize (prrr-diff--status-line pullreq view data)
                         'font-lock-face 'magit-dimmed)
             "\n")
-    (magit-insert-section (description nil t)
-      (magit-insert-heading "Description")
-      (if (string-empty-p (string-trim (or (oref pullreq body) "")))
-          (prrr-diff--insert-note "No description")
-        (forge-insert-post pullreq nil)))
+    (prrr-diff--insert-jira pullreq)
+    (prrr-diff--insert-description pullreq)
     (let* ((posts (prrr-diff-posts pullreq))
            (entries (prrr-diff--discussion posts (plist-get data :reviews)))
            (sent (prrr-sync-posted-discussion (oref pullreq their-id) posts))
@@ -1440,6 +1596,18 @@ none."
   "Move to the previous unresolved Thread or File Comment."
   (interactive)
   (prrr-diff--goto-thread nil #'prrr-diff--unresolved-p))
+
+(defun prrr-browse-jira ()
+  "Open the current pull request's Jira issue in a browser.
+The issues are those of the header's Jira line
+\(`prrr-diff--jira-links'); with several, choose one."
+  (interactive)
+  (let ((links (prrr-diff--jira-links (prrr-current-pullreq))))
+    (browse-url
+     (pcase links
+       ('nil (user-error "This pull request names no Jira issue"))
+       (`((,_key . ,url)) url)
+       (_ (cdr (assoc (completing-read "Open Jira issue: " links nil t) links)))))))
 
 (defun prrr-collapse-all ()
   "Fold every file of the diff."

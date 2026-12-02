@@ -1178,6 +1178,62 @@ BODY, REPLY-TO and CREATED-AT are its fields."
   (should (equal "```suggestion\nline twelve\nline 13\n```\n"
                  (prrr-state-suggestion-body '((?+ . "line twelve") (?\s . "line 13")))))
   (should-error (prrr-state-suggestion-body '((?- . "line 12"))) :type 'user-error))
+;;;; Descriptions
+
+(ert-deftest prrr-state-test-strip-html-comments ()
+  "A comment ends at the first -->, whatever <!-- it holds."
+  (let ((comments (list prrr-state-html-comment)))
+    (should (equal "a  b" (prrr-state-strip "a <!-- x --> b" comments)))
+    (should (equal "a\nb"
+                   (prrr-state-strip "a\n<!--==\nguide <!--==\nmore==-->b" comments)))
+    (should (equal "a " (prrr-state-strip "a <!-- never closed\nb" comments)))
+    (should (equal "no comment" (prrr-state-strip "no comment" comments)))))
+
+(ert-deftest prrr-state-test-strip-directives-apply-in-order ()
+  (should (equal "Why.\n"
+                 (prrr-state-strip "{ placeholder }\nWhy.\n<!-- tool -->\nKEY-1\n<!-- /tool -->"
+                                   '("^{ placeholder }\n" ("<!-- tool -->" . "<!-- /tool -->")))))
+  ;; Comments first: the block's markers are gone before it is looked for.
+  (should (equal " KEY-1 "
+                 (prrr-state-strip "<!-- tool --> KEY-1 <!-- /tool -->"
+                                   (list prrr-state-html-comment
+                                         '("<!-- tool -->" . "<!-- /tool -->")))))
+  (should (equal "AbA" (prrr-state-strip "AbA" '("a"))))
+  (should (equal "" (prrr-state-strip "x" '(("" . ""))))))
+
+(ert-deftest prrr-state-test-description ()
+  (let ((comments (list prrr-state-html-comment)))
+    (should (equal "Why.\n\n---\n\n**One** N/A\n**Two**"
+                   (prrr-state-description
+                    "Why.\r\n\r\n<!--\r\nguide\r\n-->\r\n  \r\n\r\n---\r\n\r\n**One** N/A\r\n**Two**\r\n"
+                    comments)))
+    (should (equal "" (prrr-state-description "<!-- only guidance -->\n" comments)))
+    (should (equal "" (prrr-state-description nil comments)))))
+
+(ert-deftest prrr-state-test-jira-links ()
+  (let ((body (concat "Fixes [ABC-2](https://example.atlassian.net/browse/ABC-2).\n"
+                      "<!-- see https://example.atlassian.net/browse/ABC-9 -->\n"
+                      "Uses UTF-8 and SHA-256.\n"
+                      "<!-- mergefast:jira -->\n**Jira Tickets:** ABC-1, XYZ-3\n"
+                      "<!-- /mergefast:jira -->\n"
+                      "[ABC-1]: https://example.atlassian.net/browse/ABC-1?origin=x\n")))
+    (should (equal '(("ABC-1" . "https://example.atlassian.net/browse/ABC-1")
+                     ("XYZ-3" . "https://example.atlassian.net/browse/XYZ-3")
+                     ("ABC-2" . "https://example.atlassian.net/browse/ABC-2"))
+                   (prrr-state-jira-links "ABC-1: Example change" body)))
+    (should (equal '(("ABC-1" . "https://jira.example/ABC-1")
+                     ("ABC-2" . "https://jira.example/ABC-2"))
+                   (prrr-state-jira-links "ABC-1: Example change" body
+                                          "https://jira.example/%s" '("ABC"))))
+    ;; With projects, a bare key in the description counts too.
+    (should (equal '(("ABC-7" . "https://jira.example/ABC-7"))
+                   (prrr-state-jira-links "Example" "See ABC-7, not abc-8 or XABC-9."
+                                          "https://jira.example/%s" '("ABC"))))
+    ;; Without a URL format or a Jira link, there is nowhere to go.
+    (should-not (prrr-state-jira-links "ABC-1: Example change" "Why."))
+    (should-not (prrr-state-jira-links "Example" "<!-- https://example.atlassian.net/browse/ABC-9 -->"))
+    (should-not (prrr-state-jira-links nil nil))))
+
 ;;;; Suggestions
 
 (ert-deftest prrr-state-test-split-suggestions ()

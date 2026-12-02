@@ -332,6 +332,36 @@ rewritten" when the Range's start is not an ancestor of its end, Pending
 Review count, Outbox count, refresh state, and "head moved, press g" when
 applicable.
 
+**Description.** prrr renders forge's `body` itself
+(`prrr-state-description`, `prrr-diff--markdown`), under forge's public
+`forge-insert-post-heading`. forge's `forge-insert-post` fills the whole
+post with `fill-region`, which joins lines GitHub keeps apart (a PR
+description breaks at every newline) and breaks link text. prrr makes
+line ends LF, strips what `prrr-description-strip` matches (default: HTML
+comments, `prrr-state-html-comment`; each entry a regexp, or a
+`(START . END)` block that runs to the end when END never matches,
+applied in order, case-sensitive), reduces the runs of blank lines this
+leaves to one, and trims. The rest is fontified in gfm-mode; when
+`forge-post-fill-region` is non-nil, each line wider than `fill-column`
+is filled on its own (`prrr-diff--wrap-lines`), with markdown-mode's
+adaptive prefix, never inside a link (`prrr-diff--inside-link-p`), and
+code blocks, tables and reference definitions keep their lines. Nothing
+left reads "No description".
+
+**Jira.** Under the status line, a `Jira` line lists the PR's Jira
+issues as buttons that `browse-url` them; `t` (`prrr-browse-jira`) opens
+one, choosing with completion among several. `prrr-state-jira-links`
+finds the keys, each once, in order: the title's, those in a mergefast
+block (`<!-- mergefast:jira -->` to `<!-- /mergefast:jira -->`), and
+those the body links to as `.../browse/KEY`; the body's HTML comments
+never count, since GitHub hides them (a template's guidance may link an
+issue). `prrr-jira-projects` non-nil keeps only those projects' keys and
+also counts their bare keys anywhere in the body; nil takes any
+`[A-Z][A-Z0-9_]+-N` key in those three places only, so `UTF-8` in prose
+is not an issue. A key's URL is `prrr-jira-url-format` with the key, or,
+when that is nil, the key after the body's first `.../browse/` link;
+with neither there is no line.
+
 **Section keymaps.** magit and forge give a section the keymap named after
 its type, and a section keymap wins over the mode's. A `discussion`
 section's keymap is cleared, since forge's `forge-discussion-section-map`
@@ -655,6 +685,7 @@ turning the mode off restores magit's menu.
 | `>` / `<`   | `prrr-stack-up` / `prrr-stack-down`                 |                                                                                       |
 | `o`         | `prrr-open-topic`                                   | forge topic buffer                                                                    |
 | `b`         | `prrr-browse`                                       | on GitHub                                                                             |
+| `t`         | `prrr-browse-jira`                                  | the Jira issue of the header's Jira line; completion among several                  |
 | `B`         | `prrr-checkout`                                     | forge's checkout                                                                      |
 | `g` / `G`   | `prrr-refresh` / `prrr-refetch`                     | refresh at the current head / invalidate-and-refetch                                  |
 | `S`         | `prrr-submit`                                       | Verdict transient: `a` approve, `r` request changes, `c` comment, `k` discard pending |
@@ -667,13 +698,13 @@ turning the mode off restores magit's menu.
 
 Preserved from magit: `TAB`, `S-TAB`, `n`, `p`, `M-n`, `M-p`, `^`, `RET`,
 `q`, `1`-`4`, `E` ediff, `h`. Overridden magit keys (`a`, `c`, `d`, `e`,
-`k`, `s`, `z`, `D`, `b`, `B`, `o`, `v`, `V`, `L`, `S`, `O`, `G`, `M`) are apply, commit,
-diff, ediff, delete, stage, stash, diff args, branch, bisect, submodule,
+`k`, `s`, `z`, `D`, `b`, `B`, `o`, `t`, `v`, `V`, `L`, `S`, `O`, `G`, `M`) are apply, commit,
+diff, ediff, delete, stage, stash, diff args, branch, bisect, submodule, tag,
 revert (both), log, refresh-all and remote, none of which belong in a review buffer.
 
 **Main transient** `prrr-menu`, groups: Comment (`c C r e k d R s`),
 Navigate (`] [ } { J K j`), View (`v z Z L V`), Range (`D . m`), Stack
-(`> <`), Review (`S O x M`), Open (`o b B`), Sync (`g G`), Agent (`@ a`). The
+(`> <`), Review (`S O x M`), Open (`o b t B`), Sync (`g G`), Agent (`@ a`). The
 transient has one switch, `-i` immediate, equivalent to `C-u`.
 
 **Review Queue section** (`prrr-queue-section-map`, active on a queue row):
