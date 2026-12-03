@@ -744,7 +744,8 @@ returning alists, never buffers:
 `prrr-api-pullreq`, `prrr-api-threads` (optional Range), `prrr-api-diff`
 (Range, optional file), `prrr-api-pending`, `prrr-api-add-comment` (path,
 line, body, `:start-line`, `:side`, `:file t` for a File Comment),
-`prrr-api-reply`, `prrr-api-delete-pending-comment`, `prrr-api-submit`
+`prrr-api-reply`, `prrr-api-edit-pending-comment` (comment id, body),
+`prrr-api-delete-pending-comment`, `prrr-api-submit`
 (Verdict, body), `prrr-api-export` (JSON file), `prrr-api-import` (file of
 comments). All are autoloaded and work through `emacsclient -e` without
 buffer context, from any `default-directory`, and in-process alike.
@@ -778,9 +779,17 @@ the hunks' line ranges), and a start line may not come after the line.
 Without the merge base in the repository the hunks cannot be known, so
 the comment is refused as a Range with a missing commit is. A new Thread
 must also fit the Pending Review's commit, as in the Review Buffer.
-`prrr-api-delete-pending-comment` deletes only agent comments (`agent-p`,
-sent or queued) and proposals; the user's own comments are a
-`user-error` ("Only agent comments can be deleted through the API").
+`prrr-api-edit-pending-comment` and `prrr-api-delete-pending-comment`
+change only agent comments (`agent-p`, sent or queued) and proposals,
+one check serving both; the user's own comments are a `user-error`
+("Only agent comments can be edited through the API", "... deleted
+..."), as is an id naming no pending comment of the viewer's. Both take
+GitHub's id or the local id the API returned, which the Outbox's
+session renames (`prrr-sync-github-id`) map to GitHub's once the
+comment is sent. An edit goes through `prrr-sync-write`'s `edit`: a
+queued comment or a proposal takes the new body in place, and a sent
+one gets an `edit` write, `updatePullRequestReviewComment` on GitHub.
+The new body gets `prrr-agent-comment-prefix`, as a new comment's does.
 `prrr-api-submit` asks the user with `yes-or-no-p`, showing the Verdict,
 the counts of pending and agent comments and the body (cut to 200
 characters with "…", or "(no body)"), unless `prrr-api-confirm-submit`

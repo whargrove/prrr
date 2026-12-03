@@ -447,6 +447,13 @@ GitHub's ids.")
   (pcase-dolist (`(,local . ,github) renames)
     (puthash local github prrr-sync--renames)))
 
+(defun prrr-sync-github-id (id)
+  "Return GitHub's id of ID when ID is a local id the Outbox saw renamed.
+Return ID itself otherwise: GitHub's id already, a local id GitHub has
+not named yet, or one renamed before this session
+\(`prrr-sync--renames')."
+  (gethash id prrr-sync--renames id))
+
 (defun prrr-sync--renamed (payload)
   "Return PAYLOAD with its :thread-id and :comment-id as GitHub names them."
   (let ((renamed (copy-sequence payload)))

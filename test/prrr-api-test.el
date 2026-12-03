@@ -45,7 +45,8 @@ those the Review Buffer does not need unbound."
 (defconst prrr-api-test--github-down
   (mapcar (lambda (mutation) (cons mutation '(:error (error http 502))))
           '(addPullRequestReview addPullRequestReviewThread addPullRequestReviewThreadReply
-            deletePullRequestReviewComment submitPullRequestReview))
+            updatePullRequestReviewComment deletePullRequestReviewComment
+            submitPullRequestReview))
   "GitHub's answer to each write the API queues: a failure.")
 
 (defmacro prrr-api-test--with-pr (&rest body)
@@ -369,6 +370,89 @@ each stays queued for BODY to inspect and none reaches the network."
     (let* ((prrr-agent-comment-mode 'proposed)
            (proposal (prrr-api-add-comment pullreq "src/example.el" 12 "Maybe")))
       (should (prrr-api-delete-pending-comment pullreq proposal)))
+    (should-not (prrr-db-outbox-rows (oref pullreq their-id)))))
+
+(defun prrr-api-test--pending-body (pullreq id)
+  "Return the body `prrr-api-pending' lists for the comment ID of PULLREQ."
+  (alist-get 'body (seq-find (lambda (c) (equal id (alist-get 'comment_id c)))
+                             (alist-get 'comments (prrr-api-pending pullreq)))))
+
+(defun prrr-api-test--input (field)
+  "Return the input of the last request whose top-level field is FIELD."
+  (alist-get 'input (cdr (assq field prrr-test-variables))))
+
+(ert-deftest prrr-api-test-edit-a-queued-agent-comment ()
+  "The queued write takes the new, prefixed body; no edit write is queued."
+  (prrr-api-test--with-pr
+    (let* ((prrr-agent-comment-prefix "[bot] ")
+           (id (prrr-api-add-comment pullreq "src/example.el" 12 "Mine")))
+      (should (equal id (prrr-api-edit-pending-comment pullreq id "Better")))
+      (let ((rows (prrr-db-outbox-rows (oref pullreq their-id))))
+        (should (equal '(thread) (mapcar #'prrr-outbox-kind rows)))
+        (should (equal "[bot] Better" (plist-get (prrr-outbox-payload (car rows)) :body)))
+        (should (plist-get (prrr-outbox-payload (car rows)) :agent)))
+      (should (equal "[bot] Better" (prrr-api-test--pending-body pullreq id)))
+      (let ((err (should-error (prrr-api-edit-pending-comment pullreq id "  ") :type 'user-error)))
+        (should (string-match-p "needs a body" (cadr err)))))))
+
+(ert-deftest prrr-api-test-edit-a-sent-agent-comment ()
+  "An agent comment in GitHub's Pending Review is edited there.
+Both GitHub's id and the local id the API returned before the send
+name it; delete takes the local id too."
+  (prrr-api-test--with-pr
+    (prrr-test-with-ghub-dispatch
+        `((addPullRequestReviewThread . ,(prrr-test-fixture "add-thread"))
+          (updatePullRequestReviewComment
+           . ((data (updatePullRequestReviewComment (clientMutationId)))))
+          (deletePullRequestReviewComment
+           . ((data (deletePullRequestReviewComment (clientMutationId))))))
+      (let ((local (prrr-api-add-comment pullreq "src/example.el" 12 "Mine"))
+            (github "PRRC_kwDOexampleNew01"))
+        (should (prrr-state-local-id-p local))
+        (should-not (prrr-db-outbox-rows (oref pullreq their-id)))
+        (should (prrr-comment-agent-p (prrr-db-get 'review-comment github)))
+        (should (equal github (prrr-api-edit-pending-comment pullreq github "Better")))
+        (let ((input (prrr-api-test--input 'updatePullRequestReviewComment)))
+          (should (equal github (alist-get 'pullRequestReviewCommentId input)))
+          (should (equal "Better" (alist-get 'body input))))
+        (should-not (prrr-db-outbox-rows (oref pullreq their-id)))
+        (should (equal "Better" (prrr-api-test--pending-body pullreq github)))
+        (should (prrr-comment-agent-p (prrr-db-get 'review-comment github)))
+        ;; The local id add-comment returned still names the comment.
+        (should (equal github (prrr-api-edit-pending-comment pullreq local "Best")))
+        (should (equal "Best" (alist-get 'body (prrr-api-test--input
+                                                'updatePullRequestReviewComment))))
+        (should (prrr-api-delete-pending-comment pullreq local))
+        (should (equal github (alist-get 'id (prrr-api-test--input
+                                              'deletePullRequestReviewComment))))))))
+
+(ert-deftest prrr-api-test-edit-a-proposal ()
+  "A proposal takes the new body and stays a proposal; nothing is sent."
+  (prrr-api-test--with-pr
+    (let* ((prrr-agent-comment-mode 'proposed)
+           (id (prrr-api-add-comment pullreq "src/example.el" 12 "Maybe")))
+      (should (equal id (prrr-api-edit-pending-comment pullreq id "Surely")))
+      (let ((rows (prrr-db-outbox-rows (oref pullreq their-id))))
+        (should (equal '(proposed) (mapcar #'prrr-outbox-kind rows)))
+        (should (equal "Surely" (plist-get (prrr-outbox-payload (car rows)) :body))))
+      (should-not prrr-test-requests))))
+
+(ert-deftest prrr-api-test-edit-only-agent-comments ()
+  "The API never edits the user's own comment, nor one it cannot find."
+  (prrr-api-test--with-pr
+    (let* ((mine (seq-find (lambda (c) (not (alist-get 'agent c)))
+                           (alist-get 'comments (prrr-api-pending pullreq))))
+           (id (alist-get 'comment_id mine))
+           (err (should-error (prrr-api-edit-pending-comment pullreq id "Mine now")
+                              :type 'user-error)))
+      (should (string-match-p "Only agent comments can be edited through the API" (cadr err)))
+      (should (equal (alist-get 'body mine) (prrr-api-test--pending-body pullreq id))))
+    (dolist (id '("PRRC_kwDOnope" "local:20261202T000000.000000-0001"
+                  ;; Someone else's submitted comment.
+                  "PRRC_kwDOexample0000001"))
+      (let ((err (should-error (prrr-api-edit-pending-comment pullreq id "x") :type 'user-error)))
+        (should (string-match-p (concat "No pending comment " (regexp-quote id) " of yours")
+                                (cadr err)))))
     (should-not (prrr-db-outbox-rows (oref pullreq their-id)))))
 
 (ert-deftest prrr-api-test-submit-prompt-shows-the-body ()

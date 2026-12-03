@@ -40,6 +40,7 @@
       (should (string-match-p "^## Diff" md))
       (should (string-match-p "^```diff" md))
       (should (string-match-p "prrr-api-add-comment" md))
+      (should (string-match-p "prrr-api-edit-pending-comment" md))
       (should (string-match-p "(\"example-org/example-repo\" \\. 1)" md)))))
 
 (ert-deftest prrr-agent-test-markdown-lists-threads-and-pending ()

@@ -106,6 +106,10 @@ Range designator of the diff shown."
                            designator))
      "# Reply to a Thread\n"
      (funcall call (format "(prrr-api-reply (quote %s) \"THREAD_ID\" \"Reply\")" designator))
+     "# Change a comment you added: COMMENT_ID is what prrr-api-add-comment or\n"
+     "# prrr-api-reply returned, or its comment_id in prrr-api-pending\n"
+     (funcall call (format "(prrr-api-edit-pending-comment (quote %s) \"COMMENT_ID\" \"New text\")"
+                           designator))
      "# Read the Threads again\n"
      (funcall call (format "(prrr-api-threads (quote %s))" designator))
      "# Read one file's diff\n"

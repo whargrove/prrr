@@ -438,22 +438,53 @@ Return the reply's local id."
     (prrr-api--write context 'reply (list :thread-id thread-id :body body
                                           :commit (prrr-api--context-head context)))))
 
-;;;###autoload
-(defun prrr-api-delete-pending-comment (pr comment-id)
-  "Delete the agent comment COMMENT-ID from PR's Pending Review.
+(defun prrr-api--agent-comment (context comment-id verb)
+  "Return the agent comment COMMENT-ID of CONTEXT's Pending Review.
+COMMENT-ID is GitHub's id, or the local id the API returned, even
+once GitHub has named the comment this session (`prrr-sync-github-id').
 Only the viewer's pending agent comments, queued or sent, and agent
-proposals can be deleted; the user's own comments are the user's to
-delete.  Return t."
-  (let* ((context (prrr-api--context pr))
-         (comment (seq-find (lambda (c) (equal (prrr-comment-comment-id c) comment-id))
+proposals qualify; the user's own comments are the user's to change.
+Signal a `user-error' for any other id; VERB, such as \"deleted\",
+says what the API refuses to do to the user's own comment."
+  (let* ((id (prrr-sync-github-id comment-id))
+         (comment (seq-find (lambda (c) (equal (prrr-comment-comment-id c) id))
                             (plist-get (prrr-api--review-data context) :comments))))
     (unless (and comment (eq (prrr-comment-state comment) 'pending)
                  (equal (prrr-comment-author comment) (prrr-api--in context (prrr-github-viewer))))
       (user-error "No pending comment %s of yours" comment-id))
     (unless (or (prrr-comment-agent-p comment)
                 (eq (prrr-comment-local-state comment) 'proposed))
-      (user-error "Only agent comments can be deleted through the API"))
-    (prrr-api--sync-write context 'delete (list :comment-id comment-id))
+      (user-error "Only agent comments can be %s through the API" verb))
+    comment))
+
+;;;###autoload
+(defun prrr-api-edit-pending-comment (pr comment-id body)
+  "Make BODY the text of the agent comment COMMENT-ID in PR's Pending Review.
+PR is a pull request designator.  COMMENT-ID is as the comment_id of
+`prrr-api-pending', or the local id `prrr-api-add-comment' or
+`prrr-api-reply' returned.  Only the viewer's pending agent comments,
+queued or sent, and agent proposals can be edited; the user's own
+comments are the user's to edit.  BODY gets `prrr-agent-comment-prefix'.
+A queued comment or a proposal takes BODY in place; a sent one gets an
+edit write, which the Outbox sends to GitHub.  Return the comment's id."
+  (let* ((context (prrr-api--context pr))
+         (comment (prrr-api--agent-comment context comment-id "edited")))
+    (when (string-blank-p (or body ""))
+      (user-error "A comment needs a body"))
+    (prrr-api--sync-write context 'edit (list :comment-id (prrr-comment-comment-id comment)
+                                              :body (concat prrr-agent-comment-prefix body)))
+    (prrr-comment-comment-id comment)))
+
+;;;###autoload
+(defun prrr-api-delete-pending-comment (pr comment-id)
+  "Delete the agent comment COMMENT-ID from PR's Pending Review.
+COMMENT-ID is as in `prrr-api-edit-pending-comment'.  Only the
+viewer's pending agent comments, queued or sent, and agent proposals
+can be deleted; the user's own comments are the user's to delete.
+Return t."
+  (let* ((context (prrr-api--context pr))
+         (comment (prrr-api--agent-comment context comment-id "deleted")))
+    (prrr-api--sync-write context 'delete (list :comment-id (prrr-comment-comment-id comment)))
     t))
 
 (defun prrr-api--verdict (verdict)

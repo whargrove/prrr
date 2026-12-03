@@ -455,6 +455,7 @@ To hand it to another agent, set `prrr-agent-invoke-function`.
 | `prrr-api-pending`                | Your pending review and its comments                         |
 | `prrr-api-add-comment`            | A new thread on a line, lines or a file                      |
 | `prrr-api-reply`                  | A reply to a thread                                          |
+| `prrr-api-edit-pending-comment`   | Edit an agent comment or proposal of your pending review     |
 | `prrr-api-delete-pending-comment` | Delete an agent comment or proposal of your pending review   |
 | `prrr-api-submit`                 | Submit your pending review, after asking you                 |
 | `prrr-api-export`                 | Write the review as JSON                                     |
@@ -474,6 +475,7 @@ emacsclient -e '(prrr-api-pending (quote ("example-org/example-repo" . 42)))'
 emacsclient -e '(prrr-api-add-comment (quote ("example-org/example-repo" . 42)) "src/main.el" 12 "Guard against nil." :start-line 10)'
 emacsclient -e '(prrr-api-add-comment (quote ("example-org/example-repo" . 42)) "src/main.el" nil "Split this file." :file t)'
 emacsclient -e '(prrr-api-reply (quote ("example-org/example-repo" . 42)) "PRRT_kwDOexample" "Agreed.")'
+emacsclient -e '(prrr-api-edit-pending-comment (quote ("example-org/example-repo" . 42)) "PRRC_kwDOexample" "Guard against nil here.")'
 emacsclient -e '(prrr-api-delete-pending-comment (quote ("example-org/example-repo" . 42)) "PRRC_kwDOexample")'
 emacsclient -e '(prrr-api-submit (quote ("example-org/example-repo" . 42)) (quote comment) "Two nits.")'
 emacsclient -e '(prrr-api-export (quote ("example-org/example-repo" . 42)))'
@@ -485,8 +487,12 @@ side unless it passes `:side "old"`; anything else is refused at once,
 with the line ranges the diff has, before it is queued, as is any
 comment while the pull request's base commit is not in your repository.
 Writes go through the same queue as yours and never wait on the network.
-An agent can delete only its own comments and proposals; yours are
-yours to delete.
+An agent can edit or delete only its own comments and proposals; yours
+are yours to change. It names a comment by the id `prrr-api-pending`
+lists, or by the id its `prrr-api-add-comment` or `prrr-api-reply`
+returned, which keeps working for the session once the comment is
+sent. An edit of a comment already in your pending review on GitHub
+is sent there too.
 
 ### Agent comments
 
