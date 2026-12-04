@@ -2,7 +2,8 @@
 
 All notable changes to prrr. Versions follow
 [Semantic Versioning](https://semver.org); before 1.0, a minor version may
-change behavior and reset prrr's database.
+change behavior and drop what prrr fetched from GitHub, to fetch it again.
+Your queued writes, Bookmarks and mutes are always kept.
 
 ## 0.1.0 (unreleased)
 

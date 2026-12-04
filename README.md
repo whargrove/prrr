@@ -16,8 +16,10 @@ leaving the Review Buffer. Hand a review to a coding agent with `@`, and
 let it read the pull request and add comments to your pending review
 through a small Emacs Lisp API.
 
-> **Status:** Milestones 1–7 are done. Release is next. See the
-> milestones in [`SPEC.md`](SPEC.md#15-milestones).
+> **Status:** 0.1.0 is the first release. What it holds is in
+> [`CHANGELOG.md`](CHANGELOG.md); the design is in [`SPEC.md`](SPEC.md).
+> Before 1.0, an upgrade may drop what prrr fetched from GitHub, to fetch
+> it again; your queued writes, Bookmarks and mutes are kept.
 
 ## Requirements
 
@@ -26,12 +28,29 @@ through a small Emacs Lisp API.
   of your languages (`M-x treesit-install-language-grammar`); without
   them the diff shows uncolored.
 - magit 4.7, forge 0.5, emacsql 4.4, transient 0.13, compat 31
+  (package.el installs them with prrr)
 - A GitHub token that forge can use (see forge's manual,
   [Setup for GitHub](https://docs.magit.vc/forge/Setup-for-Githubcom.html))
 
 ## Install
 
-prrr is not on MELPA yet. Install from source with `package-vc`:
+From [MELPA](https://melpa.org/#/prrr), with MELPA in `package-archives`:
+
+```
+M-x package-install RET prrr RET
+```
+
+or, with `use-package`, installing it and turning on the Review Queue
+(see [Setup](#setup)):
+
+```elisp
+(use-package prrr
+  :ensure t
+  :after forge
+  :config (prrr-queue-mode 1))
+```
+
+To follow `main` instead, install from source with `package-vc`:
 
 ```elisp
 (package-vc-install "https://github.com/whargrove/prrr")
