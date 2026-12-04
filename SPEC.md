@@ -229,7 +229,15 @@ rows: each row's `number` is looked up with `forge-get-pullreq`, and only
 PRs forge has and lists as `open` are kept. A refresh therefore costs in
 proportion to the open PRs, never to the repository's whole history. A PR
 forge knows but prrr has not pulled yet appears after the next prrr pull,
-at most `prrr-queue-stale-after` later.
+at most `prrr-queue-stale-after` later. The other way round, a PR prrr has
+but forge does not: a selective forge repository never fetches new PRs on
+its own, so after storing its rows the pull asks `forge-pull-topic` for
+each one that involves the viewer (`prrr-state-involves-viewer-p`: a
+request to the viewer or one of their Teams, an assignment, the viewer's
+own or a teammate's review) and that forge lacks. That is bounded by the
+viewer's PRs, not the repository's; forge refreshes the magit-status
+buffer once each is stored (prrr-sbd). Authorship is not in the meta row,
+so the viewer's own PRs still wait for a `forge-pull`.
 
 **Review State** (first match wins), For Me group: `new-commits` (the
 viewer's latest submitted review commit differs from the head oid stored

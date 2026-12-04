@@ -285,6 +285,31 @@ and must not fail a pull whose rows are stored."
                       (oref repo owner) (oref repo name)
                       (error-message-string err))))))
 
+(defun prrr-sync--pull-missing-topics (repo metas buffer)
+  "Ask forge to pull REPO's PRs in METAS that involve the viewer and forge lacks.
+The queue shows only PRs forge has, and a selective forge repository
+never fetches a new PR on its own, so a request to the viewer would stay
+hidden (prrr-sbd).  `prrr-state-involves-viewer-p' bounds the pulls by
+the viewer's PRs, not the repository's.  `forge-pull-topic' runs from
+BUFFER, when live, so forge refreshes it once each PR is stored.  It
+needs REPO's worktree, so nothing happens without one.  A failure only
+shows in the echo area: the pull's rows are stored."
+  (when-let* ((dir (forge-get-worktree repo))
+              ((file-directory-p dir)))
+    (condition-case err
+        (let ((me (prrr-github-viewer))
+              (teams (mapcar #'prrr-team-combined-slug (prrr-db-select 'team))))
+          (dolist (meta metas)
+            (let ((number (prrr-pr-meta-number meta)))
+              (when (and (numberp number)
+                         (prrr-state-involves-viewer-p meta me teams)
+                         (not (forge-get-pullreq repo number)))
+                (with-current-buffer (if (buffer-live-p buffer) buffer (current-buffer))
+                  (let ((default-directory dir))
+                    (funcall-interactively #'forge-pull-topic number)))))))
+      (error (message "prrr: forge could not pull the PRs that want you: %s"
+                      (error-message-string err))))))
+
 (defun prrr-sync-pull (repo &optional buffer)
   "Pull the Review Queue inputs of REPO in the background.
 REPO is a `forge-github-repository'.  Fetches the viewer's Teams first
@@ -319,6 +344,7 @@ Never signals: every failure becomes the status."
                          (prrr-sync--guarded fail
                            (prrr-db-replace-pr-metas id metas)
                            (prrr-sync--prune-pins-after-pull repo metas)
+                           (prrr-sync--pull-missing-topics repo metas buffer)
                            (prrr-sync--finish
                             id token
                             (list :kind 'ok

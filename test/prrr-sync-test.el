@@ -2005,6 +2005,43 @@ Then no Review Buffer can be live, and a closed PR's pins go."
         (should (= 1 (prrr-sync-prune-pins nil))))
       (should-not (prrr-sync-test--pin-refs)))))
 
+(ert-deftest prrr-sync-test-pull-asks-forge-for-the-viewers-missing-prs ()
+  "A selective forge repository never fetches new PRs itself (prrr-sbd).
+In the fixture queue, 1 (requested and assigned) and 2 (reviewed)
+involve the viewer and 3 does not; forge has 2.  Only 1 is pulled, from
+BUFFER, whose refresh then shows it."
+  (prrr-db-with-test-db
+    (prrr-sync-test--with-clean-status
+      (let ((dir (file-name-as-directory temporary-file-directory))
+            (pulled nil))
+        (with-temp-buffer
+          (prrr-test-with-ghub-dispatch `((viewer . ,(prrr-test-fixture "teams"))
+                                          (repository . ,(prrr-test-fixture "queue")))
+            (cl-letf (((symbol-function 'forge-get-worktree) (lambda (_) dir))
+                      ((symbol-function 'forge-get-pullreq)
+                       (lambda (_repo number) (and (= number 2) 'forge-has-it)))
+                      ((symbol-function 'forge-pull-topic)
+                       (lambda (topic)
+                         (interactive)
+                         (push (list topic default-directory (current-buffer)) pulled))))
+              (prrr-sync-pull (prrr-sync-test--repo) (current-buffer))
+              (should (eq 'ok (plist-get (prrr-sync-status "example-repo-id") :state)))
+              (should (equal (list (list 1 dir (current-buffer))) pulled)))))))))
+
+(ert-deftest prrr-sync-test-pull-asks-forge-nothing-without-a-worktree ()
+  "Without a worktree forge cannot pull a topic, so forge is not asked."
+  (prrr-db-with-test-db
+    (prrr-sync-test--with-clean-status
+      (prrr-test-with-ghub-dispatch `((viewer . ,(prrr-test-fixture "teams"))
+                                      (repository . ,(prrr-test-fixture "queue")))
+        (cl-letf (((symbol-function 'forge-get-worktree) #'ignore)
+                  ((symbol-function 'forge-get-pullreq)
+                   (lambda (&rest _) (error "Looked up in forge")))
+                  ((symbol-function 'forge-pull-topic)
+                   (lambda (&rest _) (interactive) (error "Pulled from forge"))))
+          (prrr-sync-pull (prrr-sync-test--repo))
+          (should (eq 'ok (plist-get (prrr-sync-status "example-repo-id") :state))))))))
+
 (ert-deftest prrr-sync-test-pull-prunes-pins-of-closed-pullreqs ()
   "A pull prunes against the PRs it just stored: the fixture queue has 1, 2 and 3."
   (prrr-db-with-test-db

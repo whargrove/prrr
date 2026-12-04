@@ -108,6 +108,22 @@ ME has reviewed (prrr-ah1)."
                      (cl-intersection slugs teams :test #'equal))
            collect review))
 
+(defun prrr-state-involves-viewer-p (meta me teams)
+  "Non-nil when META, a PR's meta row, involves ME with TEAMS.
+That is any For Me signal the row holds without forge's PR: a review
+request to ME or one of TEAMS, ME among the assignees, a submitted
+review of ME's, or a review on behalf of one of TEAMS.  The pull asks
+forge for such a PR when forge does not have it, which a selective
+repository never fetches on its own (prrr-sbd).  Authorship is not in
+the row, so ME's own PRs are not covered."
+  (and meta
+       (or (prrr-state--requested-p meta me)
+           (prrr-state--team-requests meta teams)
+           (member me (prrr-pr-meta-assignees meta))
+           (prrr-state--viewer-review meta)
+           (prrr-state--teammate-reviews meta me teams))
+       t))
+
 ;;;; Review State
 
 (defconst prrr-state-for-me-order

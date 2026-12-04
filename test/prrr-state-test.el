@@ -332,6 +332,36 @@ Only a request to me in the current reviewRequests is a direct one."
   (should (equal '(changes-requested awaiting-review approved reviewed draft)
                  prrr-state-mine-order)))
 
+;;;; Involving the viewer, from the meta row alone
+
+(defun prrr-state-test--involves-p (&rest slots)
+  "Whether a meta row with SLOTS involves the test viewer."
+  (prrr-state-involves-viewer-p (apply #'prrr-test-meta slots) prrr-test-me prrr-test-teams))
+
+(ert-deftest prrr-state-test-involves-viewer-p ()
+  "Every For Me signal the meta row holds involves the viewer (prrr-sbd)."
+  (should (prrr-state-test--involves-p :review-requests '((user "example-me"))))
+  (should (prrr-state-test--involves-p :review-requests '((team "example-org/reviewers"))))
+  (should (prrr-state-test--involves-p :assignees '("example-bob" "example-me")))
+  (should (prrr-state-test--involves-p
+           :viewer-latest-review (list "COMMENTED" "2026-09-02T00:00:00Z" prrr-test-head)))
+  (should (prrr-state-test--involves-p
+           :latest-reviews (list (list "example-bob" "APPROVED" "2026-09-02T00:00:00Z"
+                                       prrr-test-head '("example-org/reviewers"))))))
+
+(ert-deftest prrr-state-test-involves-viewer-p-not ()
+  "Someone else's request, review or assignment does not involve the viewer."
+  (should-not (prrr-state-test--involves-p))
+  (should-not (prrr-state-involves-viewer-p nil prrr-test-me prrr-test-teams))
+  (should-not (prrr-state-test--involves-p :review-requests '((user "example-bob")
+                                                              (team "example-org/other"))))
+  (should-not (prrr-state-test--involves-p :assignees '("example-bob")))
+  (should-not (prrr-state-test--involves-p
+               :viewer-latest-review (list "PENDING" "2026-09-02T00:00:00Z" prrr-test-head)))
+  (should-not (prrr-state-test--involves-p
+               :latest-reviews (list (list "example-bob" "APPROVED" "2026-09-02T00:00:00Z"
+                                           prrr-test-head nil)))))
+
 ;;;; For Me membership
 
 (defun prrr-state-test--for-me-p (pr meta)
