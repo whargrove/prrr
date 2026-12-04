@@ -18,7 +18,7 @@ through a small Emacs Lisp API.
 
 ![The Review Queue in magit-status: For Me, with a Stack of two PRs, and Mine](docs/screenshots/queue.png)
 
-> **Status:** 0.1.0 is the first release. What it holds is in
+> **Status:** 0.1 is the first release series. What each release holds is in
 > [`CHANGELOG.md`](CHANGELOG.md); the design is in [`SPEC.md`](SPEC.md).
 > Before 1.0, an upgrade may drop what prrr fetched from GitHub, to fetch
 > it again; your queued writes, Bookmarks and mutes are kept.

@@ -5,6 +5,11 @@ All notable changes to prrr. Versions follow
 change behavior and drop what prrr fetched from GitHub, to fetch it again.
 Your queued writes, Bookmarks and mutes are always kept.
 
+## 0.1.1 (2026-12-04)
+
+- `prrr.el`'s header credits the AI assistance prrr was written with
+  (`Assisted-by`), as MELPA asks.
+
 ## 0.1.0 (2026-12-04)
 
 The first release. Milestones 1 to 7 of [`SPEC.md`](SPEC.md#15-milestones).

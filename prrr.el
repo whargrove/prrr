@@ -3,7 +3,8 @@
 ;; Copyright (C) 2026  Wesley Hargrove
 
 ;; Author: Wesley Hargrove <wesleyhargrove@gmail.com>
-;; Version: 0.1.0
+;; Assisted-by: Claude:claude-opus-5-5
+;; Version: 0.1.1
 ;; Package-Requires: ((emacs "29.1") (magit "4.7") (forge "0.5") (emacsql "4.4") (transient "0.13") (compat "31"))
 ;; URL: https://github.com/whargrove/prrr
 ;; Keywords: vc, tools
