@@ -128,7 +128,7 @@ expanded."
          ;; The Outbox stays out of the measurements.
          (prrr-db-open-hook nil)
          ;; The bench has no forge database; the PR has no Discussion Comments.
-         (_ (advice-add (quote prrr-diff--posts) :override #'ignore))
+         (_ (advice-add (quote prrr-diff-posts) :override #'ignore))
          (small (prrr-diff-bench--measure 417))
          (large (prrr-diff-bench--measure 2516))
          (over (delq nil
