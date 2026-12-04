@@ -932,10 +932,15 @@ measured on a repository with 3000 PRs of which 200 are open.
 ## 14. Packaging
 
 GPL-3.0-or-later with `LICENSE` and per-file headers; `Package-Requires`
-listing section 1's versions; `prrr-pkg.el`; a `README.md` with screenshots,
-install, and the key table; `CHANGELOG.md`; `Makefile` with `test`, `lint`,
-`bench`, `compile`. No personal paths, hosts, or logins anywhere in the
-repository; sample data in tests uses `example` names.
+listing section 1's versions; a `README.md` with screenshots, install, and
+the key table; `CHANGELOG.md`; `Makefile` with `test`, `lint`, `bench`,
+`compile`. No `prrr-pkg.el`: `prrr.el`'s headers carry the package's
+metadata, and MELPA writes the `-pkg.el` itself (its default recipe leaves
+a committed one out). The default recipe also packages the right files, the
+top-level `prrr*.el` without `test/`, `bench/` or `.dir-locals.el`, so the
+recipe names none. Releases are `vN.N.N` tags on `main`, from which MELPA
+Stable builds; MELPA builds `main`. No personal paths, hosts, or logins
+anywhere in the repository; sample data in tests uses `example` names.
 
 ## 15. Milestones
 
