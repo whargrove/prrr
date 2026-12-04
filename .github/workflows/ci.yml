@@ -38,3 +38,25 @@ jobs:
         run: make lint
       - name: ERT suite (no network)
         run: make test
+
+  melpazoid:
+    name: melpazoid
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Emacs and melpazoid
+        run: |
+          sudo apt-get update && sudo apt-get install -y emacs && emacs --version
+          git clone --depth 1 https://github.com/riscy/melpazoid.git ~/melpazoid
+      - name: Run melpazoid, as MELPA's reviewers do
+        env:
+          LOCAL_REPO: ${{ github.workspace }}
+          RECIPE: (prrr :fetcher github :repo "whargrove/prrr")
+          # Its warnings on top-level advice (prrr-diff-unload-function
+          # removes it), prrr's own hooks and checkdoc's disambiguation of
+          # forge's class names are known; errors still fail the job.
+          WARN_IS_ERROR: false
+          # true once prrr is on MELPA.
+          EXIST_OK: false
+        run: make -C ~/melpazoid
