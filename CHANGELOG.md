@@ -5,6 +5,13 @@ All notable changes to prrr. Versions follow
 change behavior and drop what prrr fetched from GitHub, to fetch it again.
 Your queued writes, Bookmarks and mutes are always kept.
 
+## 0.1.2 (2026-12-04)
+
+- Loading prrr changes nothing global. A Review Buffer advises magit
+  when it opens, and killing the last one removes the advice; before,
+  loading prrr's Review Buffer code advised three magit functions for
+  the rest of the session. `unload-feature` removes the advice too.
+
 ## 0.1.1 (2026-12-04)
 
 - `prrr.el`'s header credits the AI assistance prrr was written with
