@@ -16,6 +16,8 @@ leaving the Review Buffer. Hand a review to a coding agent with `@`, and
 let it read the pull request and add comments to your pending review
 through a small Emacs Lisp API.
 
+![The Review Queue in magit-status: For Me, with a Stack of two PRs, and Mine](docs/screenshots/queue.png)
+
 > **Status:** 0.1.0 is the first release. What it holds is in
 > [`CHANGELOG.md`](CHANGELOG.md); the design is in [`SPEC.md`](SPEC.md).
 > Before 1.0, an upgrade may drop what prrr fetched from GitHub, to fetch
@@ -182,6 +184,8 @@ unsent comments are always kept.
 
 ## The Review Buffer
 
+![A Review Buffer: the PR's header, description and discussion, then the diff with a Thread inline](docs/screenshots/review.png)
+
 `M-x prrr-review` (or `RET` on a queue row) opens a pull request's Review
 Buffer. It diffs the PR's head, which forge fetches to `refs/pullreqs/N`,
 against its merge base with the base branch. If that ref or the base
@@ -269,6 +273,8 @@ buffer, for as long as it lives, reopening included, and rereads the
 rules, so a changed `treesit-font-lock-level` applies.
 
 ### Keys in the Review Buffer
+
+![prrr-menu open over a pending comment in the Review Buffer](docs/screenshots/menu.png)
 
 | Key       | Command                                             | Does                                       |
 |-----------|-----------------------------------------------------|--------------------------------------------|
@@ -577,6 +583,9 @@ make bench    # performance budgets from SPEC.md section 12
 ```
 
 Read `CONTEXT.md` (the glossary) and `SPEC.md` (the design) first.
+
+The screenshots come from example data only; `scripts/screenshots/shots.el`
+renders them again in a running Emacs (its Commentary says how).
 
 ## License
 
