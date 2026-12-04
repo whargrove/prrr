@@ -1408,8 +1408,20 @@ The Pending Review is the review-data fixture's.  Return the row of the write."
         (should-not (prrr-db-outbox-rows))))))
 
 (ert-deftest prrr-sync-test-outbox-starts-when-the-database-opens ()
-  "Opening the database is the one step every entry point takes first."
-  (should (memq #'prrr-sync-outbox-start prrr-db-open-hook)))
+  "Opening the database is the one step every entry point takes first.
+Loading prrr adds nothing to the hook: its default value starts the
+Outbox."
+  (should-not (memq 'prrr-sync-outbox-start (default-value 'prrr-db-open-hook)))
+  (let* ((dir (make-temp-file "prrr-sync-test-" t))
+         (prrr-database-file (expand-file-name "prrr.sqlite" dir))
+         (prrr-db--connection nil)
+         (started 0))
+    (unwind-protect
+        (cl-letf (((symbol-function 'prrr-sync-outbox-start) (lambda () (cl-incf started))))
+          (prrr-db)
+          (should (= 1 started)))
+      (prrr-db-close)
+      (delete-directory dir t))))
 
 (ert-deftest prrr-sync-test-outbox-discard-of-an-unconfirmed-write-refetches ()
   "An unconfirmed write may be dropped; the PR is refetched to show what GitHub has."

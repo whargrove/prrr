@@ -676,16 +676,14 @@ and one awaiting the user is skipped: a refetch cannot decide it."
 Writes queued before Emacs restarted then go out without waiting for a
 Review Buffer's refetch: the PRs of unconfirmed writes, whose send the
 restart cut off, are marked to be refetched first, and the pump runs
-from a timer, never inside the caller.  It runs from
-`prrr-db-open-hook', because opening the database is the one step
-every entry point takes first: the Review Queue, a Review Buffer and
-every command."
+from a timer, never inside the caller.  `prrr-db-open-hook' runs it,
+by default, because opening the database is the one step every entry
+point takes first: the Review Queue, a Review Buffer and every
+command."
   (unless prrr-sync--outbox-started
     (setq prrr-sync--outbox-started t)
     (prrr-sync--outbox-recheck)
     (run-at-time 0 nil #'prrr-sync--outbox-pump)))
-
-(add-hook 'prrr-db-open-hook #'prrr-sync-outbox-start)
 
 (defun prrr-sync-discard (id)
   "Drop the queued write ID and every queued write that needs what it creates.

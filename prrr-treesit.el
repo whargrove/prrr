@@ -403,13 +403,11 @@ it is still pending."
     (setq prrr-treesit--timer nil))
   (setq prrr-treesit--queue nil))
 
-(defun prrr-treesit--setup ()
+(defun prrr-treesit-setup-buffer ()
   "Make killing or reopening this Review Buffer cancel its idle highlighting.
-See SPEC section 11."
+`prrr-diff-mode' calls it.  See SPEC section 11."
   (add-hook 'kill-buffer-hook #'prrr-treesit--cancel nil t)
   (add-hook 'change-major-mode-hook #'prrr-treesit--cancel nil t))
-
-(add-hook 'prrr-diff-mode-hook #'prrr-treesit--setup)
 
 ;;;###autoload
 (defun prrr-toggle-highlight ()

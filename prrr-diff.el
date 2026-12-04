@@ -49,6 +49,7 @@
 (require 'prrr-sync)
 
 (declare-function prrr-menu "prrr-transient" () t)
+(declare-function prrr-treesit-setup-buffer "prrr-treesit" ())
 
 (defcustom prrr-eager-files 30
   "Most files washed when a Review Buffer opens.
@@ -563,16 +564,41 @@ point on the same screen row of every window that shows it."
               (set-window-start window (save-excursion (vertical-motion (- row)) (point))
                                 t))))))))
 
-(advice-add 'magit-diff-hunk-line :around #'prrr-diff--hunk-line)
-(advice-add 'magit-refresh-buffer :around #'prrr-diff--keep-window-rows)
-(advice-add 'magit-diff--hunk-section :around #'prrr-diff--hunk-section)
+(defconst prrr-diff--magit-advice
+  '((magit-diff-hunk-line . prrr-diff--hunk-line)
+    (magit-refresh-buffer . prrr-diff--keep-window-rows)
+    (magit-diff--hunk-section . prrr-diff--hunk-section))
+  "The :around advice prrr puts on magit, as (SYMBOL . FUNCTION).
+Loading prrr installs none of it: a Review Buffer does when it opens,
+and the last one to be killed removes it (`prrr-diff--advise-magit').")
+
+(defun prrr-diff--advise-magit ()
+  "Advise magit for the current Review Buffer, once for all of them.
+The advice stays while any Review Buffer lives; killing the last one
+removes it, so magit is as it was outside a review."
+  (pcase-dolist (`(,symbol . ,function) prrr-diff--magit-advice)
+    (advice-add symbol :around function))
+  (add-hook 'kill-buffer-hook #'prrr-diff--unadvise-magit-when-last nil t))
+
+(defun prrr-diff--unadvise-magit ()
+  "Remove prrr's advice on magit."
+  (pcase-dolist (`(,symbol . ,function) prrr-diff--magit-advice)
+    (advice-remove symbol function)))
+
+(defun prrr-diff--unadvise-magit-when-last ()
+  "Remove prrr's advice on magit unless another Review Buffer lives.
+A `kill-buffer-hook' function of each Review Buffer."
+  (unless (seq-some (lambda (buffer)
+                      (and (not (eq buffer (current-buffer)))
+                           (provided-mode-derived-p
+                            (buffer-local-value 'major-mode buffer) 'prrr-diff-mode)))
+                    (buffer-list))
+    (prrr-diff--unadvise-magit)))
 
 (defun prrr-diff-unload-function ()
   "Remove prrr's advice on magit when `unload-feature' unloads this file.
 Return nil, so unloading goes on as usual."
-  (advice-remove 'magit-diff-hunk-line #'prrr-diff--hunk-line)
-  (advice-remove 'magit-refresh-buffer #'prrr-diff--keep-window-rows)
-  (advice-remove 'magit-diff--hunk-section #'prrr-diff--hunk-section)
+  (prrr-diff--unadvise-magit)
   nil)
 
 ;;;; Mode and refresh
@@ -658,10 +684,12 @@ section keymaps.")
   ;; visit: since-opened starts from what the visit showed.
   (add-hook 'kill-buffer-hook #'prrr-diff-record-bookmark nil t)
   (add-hook 'quit-window-hook #'prrr-diff-record-bookmark nil t)
+  (prrr-diff--advise-magit)
   ;; Syntax highlighting hooks into hunk painting.  Every way into a
   ;; Review Buffer runs this body, and prrr-treesit requires this file,
   ;; so it is loaded here rather than at the top.
-  (require 'prrr-treesit))
+  (require 'prrr-treesit)
+  (prrr-treesit-setup-buffer))
 
 (defun prrr-diff-record-bookmark ()
   "Record the head this Review Buffer shows as its pull request's Bookmark.

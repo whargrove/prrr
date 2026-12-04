@@ -281,9 +281,20 @@ version bump) is created and the others are left alone.  Return DB."
       (prrr-db-reset db))))
   db)
 
-(defvar prrr-db-open-hook nil
+(declare-function prrr-sync-outbox-start "prrr-sync" ())
+
+(defun prrr-db--start-outbox ()
+  "Start the Outbox, which sends what was queued before Emacs restarted.
+Opening the database is the one step every entry point takes first;
+the Outbox lives in prrr-sync, which builds on this file, so it is
+loaded here rather than at the top."
+  (require 'prrr-sync)
+  (prrr-sync-outbox-start))
+
+(defvar prrr-db-open-hook (list #'prrr-db--start-outbox)
   "Functions run, with no argument, each time `prrr-db' opens the database.
-The connection is open and usable when they run.")
+The connection is open and usable when they run.  By default it starts
+the Outbox (`prrr-sync-outbox-start').")
 
 (defun prrr-db ()
   "Return the open connection to `prrr-database-file', opening it if needed.

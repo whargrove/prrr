@@ -1525,20 +1525,61 @@ The old head stays as the branch feature."
     (should (string-match-p "The commit 2222222 of this Range is not available locally"
                             (buffer-string)))))
 
-(ert-deftest prrr-diff-test-unload-removes-advice ()
-  "`unload-feature' leaves magit as it found it."
-  (let ((advice '((magit-diff-hunk-line . prrr-diff--hunk-line)
-                  (magit-refresh-buffer . prrr-diff--keep-window-rows)
-                  (magit-diff--hunk-section . prrr-diff--hunk-section))))
+(defconst prrr-diff-test--advice
+  '((magit-diff-hunk-line . prrr-diff--hunk-line)
+    (magit-refresh-buffer . prrr-diff--keep-window-rows)
+    (magit-diff--hunk-section . prrr-diff--hunk-section))
+  "The advice prrr puts on magit: (SYMBOL . FUNCTION).")
+
+(defun prrr-diff-test--advised-p ()
+  "Return `all', `none' or `some' of prrr's advice on magit in place."
+  (let ((in (seq-count (lambda (pair) (advice-member-p (cdr pair) (car pair)))
+                       prrr-diff-test--advice)))
+    (cond ((= in (length prrr-diff-test--advice)) 'all)
+          ((zerop in) 'none)
+          (t 'some))))
+
+(ert-deftest prrr-diff-test-magit-advised-only-while-reviewing ()
+  "Loading prrr changes nothing in magit; a Review Buffer advises it.
+The advice is installed when a Review Buffer opens and removed when
+the last one is killed, so magit is as it was outside a review."
+  (should-not (seq-some (lambda (buffer)
+                          (provided-mode-derived-p (buffer-local-value 'major-mode buffer)
+                                                   'prrr-diff-mode))
+                        (buffer-list)))
+  (should (eq 'none (prrr-diff-test--advised-p)))
+  (let ((first (generate-new-buffer "prrr-diff-test-1"))
+        (second (generate-new-buffer "prrr-diff-test-2")))
     (unwind-protect
         (progn
-          (pcase-dolist (`(,symbol . ,function) advice)
-            (should (advice-member-p function symbol)))
+          (with-current-buffer first (prrr-diff-mode))
+          (should (eq 'all (prrr-diff-test--advised-p)))
+          (with-current-buffer second (prrr-diff-mode))
+          (kill-buffer first)
+          (should (eq 'all (prrr-diff-test--advised-p)))
+          (kill-buffer second)
+          (should (eq 'none (prrr-diff-test--advised-p))))
+      (mapc #'kill-buffer (seq-filter #'buffer-live-p (list first second))))))
+
+(ert-deftest prrr-diff-test-unload-removes-advice ()
+  "`unload-feature' leaves magit as it found it, a Review Buffer open or not."
+  (let ((buffer (generate-new-buffer "prrr-diff-test")))
+    (unwind-protect
+        (progn
+          (with-current-buffer buffer (prrr-diff-mode))
+          (should (eq 'all (prrr-diff-test--advised-p)))
           (should-not (prrr-diff-unload-function))
-          (pcase-dolist (`(,symbol . ,function) advice)
-            (should-not (advice-member-p function symbol))))
-      (pcase-dolist (`(,symbol . ,function) advice)
-        (advice-add symbol :around function)))))
+          (should (eq 'none (prrr-diff-test--advised-p))))
+      (kill-buffer buffer))))
+
+(ert-deftest prrr-diff-test-review-buffer-sets-up-highlighting ()
+  "A Review Buffer sets up highlighting itself, not through a global hook."
+  (should-not (memq 'prrr-treesit-setup-buffer (default-value 'prrr-diff-mode-hook)))
+  (should-not (memq 'prrr-treesit--setup (default-value 'prrr-diff-mode-hook)))
+  (with-temp-buffer
+    (prrr-diff-mode)
+    (should (memq 'prrr-treesit--cancel kill-buffer-hook))
+    (should (memq 'prrr-treesit--cancel change-major-mode-hook))))
 
 (provide 'prrr-diff-test)
 ;;; prrr-diff-test.el ends here

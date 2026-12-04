@@ -387,7 +387,13 @@ magit's, in which the review keys are bound again (magit's bind `C` to
 `magit-diff-wash-diffs` cannot run in a deferred body. It defines a
 `prrr-diff-mode`-scoped `&context` method for `magit-section-paint`, and
 advises `magit-diff-hunk-line` and `magit-diff--hunk-section` to tolerate
-child sections. After each render it turns every section's integer
+child sections, and `magit-refresh-buffer` to keep point's screen row.
+Loading prrr changes nothing global: a Review Buffer installs the advice
+when it opens and the last one killed removes it
+(`prrr-diff--advise-magit`, `prrr-diff-unload-function` for
+`unload-feature`); the Outbox starts from `prrr-db-open-hook`'s default
+value and highlighting from `prrr-diff-mode` itself, not from hooks added
+at load. After each render it turns every section's integer
 `content` into a marker, because `magit-section-inhibit-markers` `delay`
 converts only `start` and `end`. `magit-diff-fontify-hunk` is forced nil in
 prrr buffers, and Threads have their own `RET`, because magit's has no
