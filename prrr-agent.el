@@ -37,9 +37,9 @@
 (require 'prrr-diff)
 (require 'prrr-thread)
 
-(declare-function agent-shell-insert "agent-shell" (&rest args))
-(declare-function agent-shell-prompt-queue "agent-shell-prompt-queue" (prompt))
-(declare-function shell-maker-busy "shell-maker" ())
+(declare-function agent-shell-insert "ext:agent-shell" (&rest args))
+(declare-function agent-shell-prompt-queue "ext:agent-shell-prompt-queue" (prompt))
+(declare-function shell-maker-busy "ext:shell-maker" ())
 
 (defcustom prrr-agent-invoke-function #'prrr-agent-invoke-default
   "Function that hands a review to an agent.

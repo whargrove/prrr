@@ -1525,5 +1525,20 @@ The old head stays as the branch feature."
     (should (string-match-p "The commit 2222222 of this Range is not available locally"
                             (buffer-string)))))
 
+(ert-deftest prrr-diff-test-unload-removes-advice ()
+  "`unload-feature' leaves magit as it found it."
+  (let ((advice '((magit-diff-hunk-line . prrr-diff--hunk-line)
+                  (magit-refresh-buffer . prrr-diff--keep-window-rows)
+                  (magit-diff--hunk-section . prrr-diff--hunk-section))))
+    (unwind-protect
+        (progn
+          (pcase-dolist (`(,symbol . ,function) advice)
+            (should (advice-member-p function symbol)))
+          (should-not (prrr-diff-unload-function))
+          (pcase-dolist (`(,symbol . ,function) advice)
+            (should-not (advice-member-p function symbol))))
+      (pcase-dolist (`(,symbol . ,function) advice)
+        (advice-add symbol :around function)))))
+
 (provide 'prrr-diff-test)
 ;;; prrr-diff-test.el ends here

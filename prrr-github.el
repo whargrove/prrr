@@ -372,11 +372,11 @@ NOW, a Lisp time); without either, one minute after NOW."
 
 (defun prrr-github--refusal (payload)
   "Describe GitHub's refusal of a write, given the PAYLOAD of its HTTP 422."
-  (let* ((message (and (consp payload) (alist-get 'message payload)))
+  (let* ((reason (and (consp payload) (alist-get 'message payload)))
          (first (and (consp payload) (car (alist-get 'errors payload))))
          (detail (if (stringp first) first (and (consp first) (alist-get 'message first)))))
-    (cond ((and message detail) (format "GitHub refused: %s (%s)" message detail))
-          (message (format "GitHub refused: %s" message))
+    (cond ((and reason detail) (format "GitHub refused: %s (%s)" reason detail))
+          (reason (format "GitHub refused: %s" reason))
           (t "GitHub refused the request (HTTP 422)"))))
 
 (defun prrr-github--http-message (rest)

@@ -96,7 +96,7 @@
 (declare-function forge-browse-pullreq "forge-commands" (pull-request))
 (declare-function forge-checkout-pullreq "forge-commands" (pullreq))
 (declare-function forge-read-pullreq "forge-pullreq" (prompt))
-(declare-function forge-get-pullreq "forge-core" (&rest args))
+(declare-function forge-get-pullreq "forge-core" t)
 (declare-function prrr-diff-open "prrr-diff" (pullreq))
 
 (defun prrr-current-pullreq ()

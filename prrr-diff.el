@@ -48,7 +48,7 @@
 (require 'prrr)
 (require 'prrr-sync)
 
-(declare-function prrr-menu "prrr-transient" ())
+(declare-function prrr-menu "prrr-transient" () t)
 
 (defcustom prrr-eager-files 30
   "Most files washed when a Review Buffer opens.
@@ -487,7 +487,7 @@ is gone."
             (when (eq (magit-section-at) found)
               (cl-decf line))))
         (if (eq (magit-section-at) found)
-            (ignore-errors (forward-char char))
+            (ignore-error end-of-buffer (forward-char char))
           (goto-char (oref found start)))
         t)
     (cl-call-next-method section line char arg)))
@@ -500,7 +500,7 @@ GOTO-FROM is as for ORIG."
   (if (not (and (derived-mode-p 'prrr-diff-mode) (oref section children)))
       (funcall orig section goto-from)
     (save-excursion
-      (goto-char (line-beginning-position))
+      (beginning-of-line)
       (let ((at (magit-section-at)))
         (unless (eq at section)
           (while (and at (not (eq (oref at parent) section)))
@@ -515,7 +515,7 @@ GOTO-FROM is as for ORIG."
         (when (< (point) content)
           (goto-char content)
           (re-search-forward "^[-+]")
-          (goto-char (line-beginning-position)))
+          (beginning-of-line))
         (let ((target (point))
               (offset 0))
           (goto-char content)
@@ -566,6 +566,14 @@ point on the same screen row of every window that shows it."
 (advice-add 'magit-diff-hunk-line :around #'prrr-diff--hunk-line)
 (advice-add 'magit-refresh-buffer :around #'prrr-diff--keep-window-rows)
 (advice-add 'magit-diff--hunk-section :around #'prrr-diff--hunk-section)
+
+(defun prrr-diff-unload-function ()
+  "Remove prrr's advice on magit when `unload-feature' unloads this file.
+Return nil, so unloading goes on as usual."
+  (advice-remove 'magit-diff-hunk-line #'prrr-diff--hunk-line)
+  (advice-remove 'magit-refresh-buffer #'prrr-diff--keep-window-rows)
+  (advice-remove 'magit-diff--hunk-section #'prrr-diff--hunk-section)
+  nil)
 
 ;;;; Mode and refresh
 
@@ -867,7 +875,7 @@ never within it.  A link is a button of `prrr-diff--shorten-links' or
 Markdown that remains, such as a reference link.
 `markdown-inside-link-p' counts the link's start too, so a long link
 would push its preceding words onto lines of their own."
-  (or (and (> (point) (point-min))
+  (or (and (not (bobp))
            (let ((button (get-text-property (point) 'button)))
              (and button (eq button (get-text-property (1- (point)) 'button)))))
       (save-match-data
@@ -1310,7 +1318,7 @@ TEXT the line without KIND.  A position in a Thread counts as the diff
 line the Thread follows.  nil off a hunk and on a hunk's heading."
   (save-excursion
     (goto-char pos)
-    (goto-char (line-beginning-position))
+    (beginning-of-line)
     (let* ((at (magit-section-at))
            (hunk (prrr-diff--hunk-of at)))
       (when hunk
@@ -1382,7 +1390,7 @@ Lines of Threads in between are left out."
                (lines nil))
     (save-excursion
       (goto-char beg)
-      (goto-char (line-beginning-position))
+      (beginning-of-line)
       (while (<= (point) end)
         (let ((line (and (prrr-diff--hunk-of (magit-section-at))
                          (eq (magit-section-at) (prrr-diff--hunk-of (magit-section-at)))
