@@ -5,7 +5,7 @@ All notable changes to prrr. Versions follow
 change behavior and drop what prrr fetched from GitHub, to fetch it again.
 Your queued writes, Bookmarks and mutes are always kept.
 
-## Unreleased
+## 0.1.3 (2026-12-22)
 
 - `(require 'prrr)` loads the whole package, forge and magit included,
   instead of setting up autoloads by hand. An installed package still
