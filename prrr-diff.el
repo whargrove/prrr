@@ -45,7 +45,7 @@
 (require 'prrr-db)
 (require 'prrr-state)
 (require 'prrr-thread)
-(require 'prrr)
+(require 'prrr-core)
 (require 'prrr-sync)
 
 (declare-function prrr-menu "prrr-transient" () t)
@@ -1243,6 +1243,16 @@ opens anyway and fetches them from the PR's remote in the background
           (magit-refresh-buffer))
         (prrr-sync-run-hook 'prrr-review-buffer-opened-hook pullreq))
       shown)))
+
+;;;###autoload
+(defun prrr-review (pullreq)
+  "Review PULLREQ in its Review Buffer.
+Interactively, the pull request at point, else one read with forge's
+reader; with a prefix argument, always read one."
+  (interactive
+   (list (or (and (not current-prefix-arg) (forge-current-pullreq))
+             (forge-get-pullreq (forge-read-pullreq "Review pull request: ")))))
+  (prrr-diff-open pullreq))
 
 (defun prrr-diff-pullreq ()
   "Return the current Review Buffer's pull request.

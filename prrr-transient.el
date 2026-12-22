@@ -28,7 +28,7 @@
 
 (require 'transient)
 (require 'magit-mode)
-(require 'prrr)
+(require 'prrr-core)
 (require 'prrr-queue)
 (require 'prrr-stack)
 (require 'prrr-diff)

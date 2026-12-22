@@ -55,13 +55,13 @@ depends only on the files above it.
 
 | File                | Purpose                                                                                                                      | Depends on                             |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------|----------------------------------------|
-| `prrr.el`           | Package entry: `defgroup`, the commands shared by the Review Queue and Review Buffer (`prrr-open-topic`, `prrr-browse`, `prrr-checkout`, `prrr-review`). Loads nothing else; every command is autoloaded. Options that belong to one file are defined in that file. | nothing at load time |
+| `prrr-core.el`      | What the other files share: `defgroup`, `prrr-current-pullreq`, the commands of both the Review Queue and the Review Buffer (`prrr-open-topic`, `prrr-browse`, `prrr-checkout`). Options that belong to one file are defined in that file. | forge |
 | `prrr-db.el`        | SQLite schema, connection, struct types, CRUD.                                                                               | emacsql                                |
 | `prrr-github.el`    | Every GitHub call: GraphQL queries and mutations, REST calls, pagination, rate-limit pauses, response decoding into structs. | forge-query, forge-rest, ghub, prrr-db |
 | `prrr-sync.el`      | Freshness rules and the Outbox: pull queue inputs, refetch per PR, every write to GitHub with its order, spacing, retry and reconciliation, Bookmark and ref pinning. | prrr-db, prrr-github, prrr-state, forge, magit-mode |
 | `prrr-state.el`     | Pure functions: Review State, Queue Group membership, FIFO ordering, Stack detection, line mapping between Ranges.           | prrr-db structs only                   |
 | `prrr-queue.el`     | The Review Queue section in magit-status and its keymap, `prrr-queue-mode` and the `prrr-queue` command.                                                                     | prrr-state, prrr-sync, forge objects   |
-| `prrr-diff.el`      | The Review Buffer major mode: lazy file sections, the hunk washer with Thread children, folding, Viewed, refresh.            | magit-diff, magit-section, prrr-state, prrr-thread, prrr-sync (loads prrr-treesit when a Review Buffer starts) |
+| `prrr-diff.el`      | `prrr-review` and the Review Buffer major mode: lazy file sections, the hunk washer with Thread children, folding, Viewed, refresh.            | magit-diff, magit-section, prrr-state, prrr-thread, prrr-sync (loads prrr-treesit when a Review Buffer starts) |
 | `prrr-thread.el`    | Rendering Threads, Review Comments, File Comments, unsent and failed writes and suggestions; the comment capture buffer. | magit-section, magit-diff, prrr-db, prrr-state |
 | `prrr-range.el`     | Range commands, switching with point kept, since-review and since-opened starts, fetching a missing start, `prrr-mark-seen`. | prrr-state, prrr-sync, prrr-diff       |
 | `prrr-review.el`    | The commands that write: comment, reply, edit, delete, resolve, suggest, Discussion Comment, Immediate Publish, Submit with Verdict, discard, Withdraw, Outbox retry and discard. | prrr-sync, prrr-thread, prrr-diff, prrr-state |
@@ -70,6 +70,7 @@ depends only on the files above it.
 | `prrr-api.el`       | The public `prrr-api-*` functions, JSON export and import. (The hooks are defined where they fire, in `prrr-sync.el` and `prrr-diff.el`.) | prrr-db, prrr-sync, prrr-diff, prrr-queue, prrr-state, prrr-github, magit, forge |
 | `prrr-agent.el`     | `prrr-send-to-agent`, the Markdown payload, the default invoke function; the only file that names agent-shell, never required. | prrr-api, prrr-diff, prrr-thread, magit |
 | `prrr-transient.el` | All transient prefixes.                                                                                                      | every command file                     |
+| `prrr.el`           | Package entry: the headers, and a `require` of every other file. Entry points carry autoload cookies, so an installed package loads on first use. | every file |
 
 Rules:
 

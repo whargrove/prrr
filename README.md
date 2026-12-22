@@ -59,8 +59,8 @@ To follow `main` instead, install from source with `package-vc`:
 ```
 
 Or clone the repository, add it to `load-path`, and `(require 'prrr)`.
-Loading prrr loads nothing else; its commands are autoloaded, with or
-without package.el.
+That loads the whole package, forge and magit included. Installed with
+package.el, prrr loads when you first use one of its commands.
 
 ## Setup
 

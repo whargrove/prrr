@@ -5,6 +5,13 @@ All notable changes to prrr. Versions follow
 change behavior and drop what prrr fetched from GitHub, to fetch it again.
 Your queued writes, Bookmarks and mutes are always kept.
 
+## Unreleased
+
+- `(require 'prrr)` loads the whole package, forge and magit included,
+  instead of setting up autoloads by hand. An installed package still
+  loads on first use, through its generated autoloads, which now include
+  `prrr-mark-seen` and the `prrr-show-*` commands.
+
 ## 0.1.2 (2026-12-04)
 
 - Loading prrr changes nothing global. A Review Buffer advises magit

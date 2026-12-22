@@ -43,7 +43,7 @@
 (require 'prrr-github)
 (require 'prrr-state)
 (require 'prrr-sync)
-(require 'prrr)
+(require 'prrr-core)
 
 ;;;; Options
 
@@ -110,21 +110,23 @@ comments, or unsent comments in the Outbox."
 
 ;;;; Keymaps
 
+;; Commands quoted with a plain "'" live in files that require this one.
+
 (defvar-keymap prrr-queue-heading-map
   :doc "Keys on the Review Queue heading and its group headings."
   "G" #'prrr-pull
-  "C-o" #'prrr-queue-menu)
+  "C-o" 'prrr-queue-menu)
 
 (defvar-keymap prrr-queue-section-map
   :doc "Keys on a Review Queue row (SPEC section 9)."
   :parent prrr-queue-heading-map
-  "RET" #'prrr-review
+  "RET" 'prrr-review
   "o" #'prrr-open-topic
   "b" #'prrr-browse
   "B" #'prrr-checkout
-  ">" #'prrr-stack-up
-  "<" #'prrr-stack-down
-  "x" #'prrr-withdraw
+  ">" 'prrr-stack-up
+  "<" 'prrr-stack-down
+  "x" 'prrr-withdraw
   "M" #'prrr-mute)
 
 (defvar prrr-queue-row-map

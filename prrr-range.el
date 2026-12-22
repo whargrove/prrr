@@ -129,6 +129,7 @@ shown instead, with a message."
                    (message "Could not fetch %s, so this is the default Range"
                             (prrr-state-short-oid start))))))))))))
 
+;;;###autoload
 (defun prrr-show-since-review ()
   "Show what changed since your latest submitted review.
 The Range runs from that review's commit to the head; its right side
@@ -141,6 +142,7 @@ takes comments (SPEC section 8)."
        (user-error (concat "No submitted review of yours is known for this pull request;"
                            " prrr learns of them when it pulls the Review Queue")))))
 
+;;;###autoload
 (defun prrr-show-since-opened ()
   "Show what changed since you last saw this pull request.
 The Range runs from the Bookmark's head to the head; its right side
@@ -189,6 +191,7 @@ nothing: signal a `user-error'."
     (or (cdr (assoc (completing-read prompt table nil t) choices))
         (user-error "No commit chosen"))))
 
+;;;###autoload
 (defun prrr-show-commit (oid)
   "Show the PR's commit OID against its parent; the Range is read-only.
 Interactively, read OID among the PR's commits."
@@ -201,6 +204,7 @@ Interactively, read OID among the PR's commits."
                                  (user-error "Commit %s has no parent"
                                              (prrr-state-short-oid oid))))))
 
+;;;###autoload
 (defun prrr-show-between (from to)
   "Show the diff from the commit FROM to the commit TO; the Range is read-only.
 Interactively, read FROM among the merge base and the PR's commits,
@@ -216,6 +220,7 @@ then TO among the commits after it."
 
 ;;;; Bookmark
 
+;;;###autoload
 (defun prrr-mark-seen ()
   "Record the head shown as seen: the since-opened Range starts there now.
 prrr also records it when you leave the Review Buffer, when you submit, and
